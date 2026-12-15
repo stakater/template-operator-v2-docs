@@ -4,7 +4,7 @@ name: Docs Target
 # syncs it there on merge. See the shared workflow for details.
 
 on:
-  pull_request_target:
+  pull_request:
     branches:
       - main
     types: [opened, reopened, synchronize, closed]
@@ -17,7 +17,7 @@ jobs:
       issues: write
       pull-requests: write
       statuses: write
-    uses: stakater/.github/.github/workflows/docs-target.yaml@v0.0.200
+    uses: stakater/.github/.github/workflows/docs-target.yaml@v0.0.229
     with:
       LATEST_DOC_VERSION: ${{ vars.LATEST_DOC_VERSION }}
     secrets:
