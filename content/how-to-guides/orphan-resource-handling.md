@@ -14,6 +14,16 @@ Under the default `sync.mode: off`, the instance is frozen after its first clean
 
 If Bill ships a `Template` update whose new render is invalid (broken manifest, unknown CRD, schema error), the operator detects the problem before applying anything. The previously-rendered resources stay in place untouched, and the `TemplateInstance` reports `Phase=Failed` with a condition explaining the issue.
 
+```yaml
+status:
+  phase: Failed
+  conditions:
+    - type: Applied
+      status: "False"
+      reason: ApplyFailed
+      message: "Dry-run failed: ..."
+```
+
 Once Bill fixes the `Template`, the next reconcile applies the corrected output and cleans up any orphans normally.
 
 ## Scenario 3: Anna sees a Failed cleanup in status
@@ -51,8 +61,36 @@ kubectl delete templateinstance app -n team-a
 
 Every resource the `TemplateInstance` rendered is removed from the cluster before the `TemplateInstance` itself is finalized. No manual cleanup is required.
 
+If a resource cannot be removed, the instance stays in `Terminating` and says why:
+
+```yaml
+status:
+  phase: Failed
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: DeletionBlocked
+      message: "Cannot finish deletion, retrying: ..."
+```
+
+The operator keeps trying, and it attempts every resource on each try, so one blocked resource does not hold back the others.
+
+## Scenario 5: a resource that must survive
+
+Bill does not want the `PersistentVolumeClaim` to be deleted with the rest. He annotates it in the template with the deletion policy `Orphan`. When the `Template` stops rendering it, or when Anna deletes her `TemplateInstance`, the operator releases the claim and leaves it in the cluster as an ordinary object. See [Keeping resources on delete](./keeping-resources-on-delete.md).
+
+## Scenario 6: an object that only looks like an orphan
+
+Some controllers copy the labels of a rendered object onto the objects they create from it. Such a copy carries the operator's `instance-uid` label, but the operator did not apply it. The operator checks the API server's record of who applied the object, finds no proof, and leaves the object alone. It logs the decision once:
+
+```text
+Skipping resource this instance cannot prove it applied; leaving it in place
+```
+
+Nothing has to be done. The same rule protects an object that someone labelled by hand. See [Ownership is proven, not assumed](../concepts/lifecycle.md#ownership-is-proven-not-assumed).
+
 ## See also
 
 - [Lifecycle](../concepts/lifecycle.md) for the cleanup model and ownership metadata.
-- [Status](../concepts/status.md) for the meaning of `status.renderedResources[].status` and `status.trackedGVKs`.
+- [Status](../concepts/status.md) for the meaning of `status.renderedResources[].status` and `status.trackedResources`.
 - [API reference: `ResourceReference`](../reference/api.md#resourcereference).

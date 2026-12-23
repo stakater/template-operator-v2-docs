@@ -96,10 +96,57 @@ kubectl get templateinstance <name> -n <ns> -o jsonpath='{.status.outputs.availa
 # { "web": "3", "worker": "1" }
 ```
 
+## Scenario 3: one entry per element of an array
+
+`forEach` walks an array inside one rendered resource. Here each port of the `Service` gets its own entry, keyed by the port name:
+
+```yaml
+  outputs:
+    - name: ports
+      from:
+        apiVersion: v1
+        kind: Service
+        name: "{.parameters.name}"
+      forEach: "{.spec.ports[*]}"
+      keyTemplate: "{.name}"
+      fields:
+        - name: targetPort
+          jsonPath: "{.targetPort}"
+```
+
+```bash
+kubectl get templateinstance <name> -n <ns> -o jsonpath='{.status.outputs.targetPort}' | jq .
+# { "http": "8080" }
+```
+
+The ports need a `name` for this `keyTemplate`. For an array without a natural key, use the position: `keyTemplate: "{.__index}"`.
+
+## Checking that outputs resolved
+
+Outputs never fail the instance. A field that did not resolve is reported on the `OutputsResolved` condition:
+
+```bash
+kubectl get templateinstance edge-service -n consumer-a \
+  -o jsonpath='{.status.conditions[?(@.type=="OutputsResolved")]}' | jq .
+```
+
+```json
+{
+  "type": "OutputsResolved",
+  "status": "False",
+  "reason": "OutputResolutionFailed",
+  "message": "resolved 1 of 2 output fields; ip: JSONPath evaluation failed: ..."
+}
+```
+
+This is what a field with the path `{.status.loadBalancer.ingress[0].ip}` reports before the address exists. A value that is not there yet is checked again every 30 seconds. A mistake in the `Template`, such as a malformed JSONPath, stays until the `Template` changes. `status.outputsObservedAt` shows when the values last changed. See [Outputs](../concepts/outputs.md#the-outputsresolved-condition).
+
 ## Notes
 
 - An array or object result is JSON-encoded into the status string (`{.status.loadBalancer.ingress[*].ip}` → `'["203.0.113.7"]'`); a scalar is stored as-is.
 - A `Secret` may not be an output source, so secret material can never be copied into status.
+- An output reads only resources that the instance itself rendered. The operator needs `get`, `list`, and `watch` on those kinds.
+- Outputs are for small facts. One value may hold up to 4096 bytes, and one field up to 50 entries; see [limits](../concepts/outputs.md#limits).
 
 ## See also
 

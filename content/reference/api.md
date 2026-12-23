@@ -417,7 +417,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `templateRef` _[TemplateReference](#templatereference)_ | templateRef points to the provider-scoped Template to instantiate.<br />This is a cross-namespace reference by design |  |  |
-| `serviceAccountRef` _[ServiceAccountRef](#serviceaccountref)_ | serviceAccountRef names the ServiceAccount, in this TemplateInstance's own<br />namespace, whose identity is used to resolve valueFrom parameters from the<br />cluster and to watch their source resources. The ServiceAccount needs RBAC<br />(get, and list/watch for change detection) on every referenced resource, and<br />list on namespaces when a parameter uses namespaceSelector.<br />If the named ServiceAccount does not exist, the instance fails with reason<br />ServiceAccountNotFound before any parameter is resolved — parameter<br />defaultValue fallbacks do not apply to a missing identity.<br />Using this field also requires the cluster to have granted the operator's<br />own service account the 'impersonate' verb on 'serviceaccounts'; the<br />operator does not ship with it, because granting it cluster-wide and<br />unscoped is equivalent to cluster-admin. Without the grant the instance<br />fails with reason ImpersonationNotPermitted, again before any resolution.<br />When omitted, parameters resolve with the operator's own service account. |  | Optional: \{\} <br /> |
+| `serviceAccountRef` _[ServiceAccountRef](#serviceaccountref)_ | serviceAccountRef names the ServiceAccount, in this TemplateInstance's own<br />namespace, whose identity is used to resolve valueFrom parameters from the<br />cluster and to watch their source resources. The ServiceAccount needs RBAC<br />(get, and list/watch for change detection) on every referenced resource.<br />With namespaceSelector it needs list and watch on the target kind in each<br />matched namespace; per-namespace RoleBindings suffice, and no permission on<br />namespaces themselves is needed. A matched namespace it may not read is<br />skipped.<br />If the named ServiceAccount does not exist, the instance fails with reason<br />ServiceAccountNotFound before any parameter is resolved — parameter<br />defaultValue fallbacks do not apply to a missing identity.<br />Using this field also requires the cluster to have granted the operator's<br />own service account the 'impersonate' verb on 'serviceaccounts'; the<br />operator does not ship with it, because granting it cluster-wide and<br />unscoped is equivalent to cluster-admin. Without the grant the instance<br />fails with reason ImpersonationNotPermitted, again before any resolution.<br />When omitted, parameters resolve with the operator's own service account. |  | Optional: \{\} <br /> |
 | `parameters` _[TemplateParameter](#templateparameter) array_ | Parameters override the parameters defined in the referenced Template.<br />Validation:<br />- A parameter override is only allowed if the corresponding Template parameter has<br />  `disableOverride: false` set (or omitted, since it defaults to false).<br />- If a parameter is not overridden here, the Template's default definition is used. |  | Optional: \{\} <br /> |
 
 
@@ -473,7 +473,7 @@ _Appears in:_
 | `name` _string_ | Name is the name of the parameter |  | MinLength: 1 <br />Required: \{\} <br /> |
 | `value` _string_ | Option 1 (literal): string\|number\|bool<br />Value provides a literal parameter value (string, number, or bool). |  | Optional: \{\} <br /> |
 | `valueFrom` _[ValueFrom](#valuefrom)_ | Option 2: read a value dynamically from a cluster resource.<br />Exactly one of `value` or `valueFrom` must be set. |  | MaxProperties: 1 <br />MinProperties: 1 <br />Optional: \{\} <br /> |
-| `defaultValue` _string_ | DefaultValue is used when `valueFrom` fails.<br />Only valid with valueFrom.<br />With sync.mode off, a fallback at the first clean apply is final: the<br />instance freezes with the default and does not re-read the source if it is<br />created, or becomes readable, after the first clean apply. |  | Optional: \{\} <br /> |
+| `defaultValue` _string_ | DefaultValue is used when `valueFrom` fails.<br />Only valid with valueFrom.<br />An objectFieldRef without `name` resolves to a list, and to an empty list<br />when nothing matches. That is not a failure, so DefaultValue is not used;<br />it is a string and cannot stand in for a list.<br />With sync.mode off, a fallback at the first clean apply is final: the<br />instance freezes with the default and does not re-read the source if it is<br />created, or becomes readable, after the first clean apply. |  | Optional: \{\} <br /> |
 
 
 #### ValueFrom
@@ -547,9 +547,10 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `apiVersion` _string_ | APIVersion of the target resource (e.g., "networking.k8s.io/v1"). |  | MinLength: 1 <br />Required: \{\} <br /> |
 | `kind` _string_ | Kind of the target resource (e.g., "Ingress"). |  | MinLength: 1 <br />Required: \{\} <br /> |
-| `name` _string_ | Name of the target resource. When omitted, the operator LISTs all<br />resources of this GVK and evaluates JSONPath over the list result. |  | Optional: \{\} <br /> |
+| `name` _string_ | Name of the target resource. When omitted, the operator LISTs all<br />resources of this GVK and evaluates JSONPath over the list result.<br />A LIST omits a terminating Namespace and the objects inside one, so that<br />what was rendered for it is released. |  | Optional: \{\} <br /> |
 | `namespace` _string_ | Namespace of the target resource.<br />When empty, namespaced resources are listed across all namespaces;<br />cluster-scoped resources ignore this field.<br />Mutually exclusive with NamespaceSelector. |  | Optional: \{\} <br /> |
-| `namespaceSelector` _[LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#labelselector-v1-meta)_ | NamespaceSelector matches the namespaces in which to LIST/watch the<br />target GVK. Only meaningful in LIST mode (Name empty). The matched<br />namespace set is kept current as namespaces are created, deleted, or<br />relabeled.<br />A terminating namespace is omitted, even while it still carries the labels.<br />Mutually exclusive with Namespace. Has no effect on cluster-scoped<br />target GVKs (operator surfaces an error at resolution time).<br />RBAC: requires the operator's ServiceAccount to have<br />namespaces: list, watch. |  | Optional: \{\} <br /> |
+| `namespaceSelector` _[LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#labelselector-v1-meta)_ | NamespaceSelector matches the namespaces in which to LIST/watch the<br />target GVK. Only meaningful in LIST mode (Name empty). The matched<br />namespace set is kept current as namespaces are created, deleted, or<br />relabeled.<br />A terminating namespace is omitted, even while it still carries the labels.<br />Mutually exclusive with Namespace. Has no effect on cluster-scoped<br />target GVKs (operator surfaces an error at resolution time).<br />RBAC: the operator's own ServiceAccount finds the matches, so it needs<br />namespaces: list, watch. The identity that resolves the parameter (the<br />operator, or serviceAccountRef) needs list and watch on the target kind in<br />each matched namespace. A matched namespace it may not read is skipped. |  | Optional: \{\} <br /> |
+| `labelSelector` _[LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#labelselector-v1-meta)_ | LabelSelector keeps only the listed objects whose own labels match. Only<br />meaningful in LIST mode (Name empty). Namespace and NamespaceSelector<br />choose where to list; LabelSelector chooses what to keep, so it combines<br />with either. Unlike them, it applies to cluster-scoped kinds too. |  | Optional: \{\} <br /> |
 | `jsonPath` _string_ | JSONPath expression to extract the value (without curly braces).<br />Must start with a dot (e.g., ".metadata.name", not "\{.metadata.name\}").<br />Examples: .status.loadBalancer.ingress[0].ip, .metadata.name, .items[*].metadata.name |  | MinLength: 1 <br />Required: \{\} <br /> |
 
 
@@ -570,8 +571,8 @@ _Appears in:_
 | `phase` _[TemplateInstancePhase](#templateinstancephase)_ | phase summarizes the overall validation state of the Template. |  | Enum: [Ready Failed] <br />Optional: \{\} <br /> |
 | `resolvedParameters` _[ResolvedParameter](#resolvedparameter) array_ | resolvedParameters exposes the final parameter values used for rendering<br />AFTER merging Template defaults and Instance overrides. |  | Optional: \{\} <br /> |
 | `renderedResources` _[ResourceReference](#resourcereference) array_ | renderedResources list the resources created by this TemplateInstance.<br />IMPORTANT:<br />This list contains ONLY the minimum identifying information required<br />to locate the rendered resources (apiVersion, kind, name, namespace).<br />It MUST NOT be treated as a source of truth for desired or live state,<br />and MUST NOT embed full object specs or status. |  | MaxItems: 500 <br />Optional: \{\} <br /> |
-| `trackedGVKs` _string array_ | trackedGVKs is the set of GroupVersionKinds this TemplateInstance has rendered. |  | Optional: \{\} <br /> |
-| `matchedNamespaces` _string array_ | matchedNamespaces lists the namespaces resolved by any parameter whose<br />objectFieldRef.namespaceSelector matched a non-empty set on the last<br />reconcile. Populated only when at least one such parameter exists.<br />Useful for debugging "why does my TI include / exclude this namespace?".<br />The list is bounded — selectors matching more than 100 namespaces are<br />truncated and the truncated set is logged. |  | MaxItems: 100 <br />Optional: \{\} <br /> |
+| `trackedResources` _[TrackedResource](#trackedresource) array_ | trackedResources is where the operator looks for the resources this<br />TemplateInstance owns. |  | Optional: \{\} <br /> |
+| `matchedNamespaces` _string array_ | matchedNamespaces lists the namespaces resolved by any parameter whose<br />objectFieldRef.namespaceSelector matched a non-empty set on the last<br />reconcile, limited to the ones the resolving identity could read.<br />Populated only when at least one such parameter exists.<br />Useful for debugging "why does my TI include / exclude this namespace?".<br />The list is bounded — selectors matching more than 100 namespaces are<br />truncated and the truncated set is logged. |  | MaxItems: 100 <br />Optional: \{\} <br /> |
 | `resolvedTemplateRef` _[ResolvedTemplateRef](#resolvedtemplateref)_ | resolvedTemplateRef shows the exact Template used for rendering,<br />including its namespace and resourceVersion. |  | Optional: \{\} <br /> |
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#condition-v1-meta) array_ | conditions represent the latest available observations of the TemplateInstance's state. |  | Optional: \{\} <br /> |
 | `outputs` _object (keys:string, values:object)_ | outputs maps each Template output field name (outer key) to a map of<br />rendered keyTemplate (inner key) -> extracted value. Populated from<br />Template.spec.outputs against this instance's rendered resources. |  | Optional: \{\} <br /> |
@@ -636,7 +637,7 @@ _Appears in:_
 | --- | --- |
 | `AccessDenied` | FallbackReasonAccessDenied: the resolving identity lacks RBAC for the<br />source — typically a missing RoleBinding.<br /> |
 | `SourceNotFound` | FallbackReasonSourceNotFound: the referenced source does not exist.<br /> |
-| `ResolutionFailed` | FallbackReasonResolutionFailed: any other maskable failure (e.g. a<br />JSONPath that matched nothing, or a namespaceSelector matching zero<br />namespaces).<br /> |
+| `ResolutionFailed` | FallbackReasonResolutionFailed: any other maskable failure (e.g. a<br />JSONPath that matched nothing).<br /> |
 
 
 #### ResourceReference
@@ -676,6 +677,25 @@ _Appears in:_
 | --- | --- |
 | `` |  |
 | `Failed` |  |
+
+
+#### TrackedResource
+
+
+
+TrackedResource is a kind in one namespace where a TemplateInstance may own
+resources.
+
+
+
+_Appears in:_
+- [TemplateInstanceStatus](#templateinstancestatus)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ |  |  |  |
+| `kind` _string_ |  |  |  |
+| `namespace` _string_ | namespace is empty for a cluster-scoped kind. |  | Optional: \{\} <br /> |
 
 
 #### ResolvedTemplateRef

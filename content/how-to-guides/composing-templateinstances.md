@@ -1,6 +1,6 @@
 # Composing TemplateInstances
 
-A `Template` can render **`TemplateInstance`s** — a parent that fans out to one child instance per item, where each child renders the real resources. This is the pattern platform integrations are built on: it gives every item its own status, isolates failures, and keeps the watch count flat.
+A `Template` can render **`TemplateInstance`s** — a parent that fans out to one child instance per item, where each child renders the real resources. This is the pattern platform integrations are built on: it gives every item its own status, isolates failures, and keeps the watch count flat. A parent of this kind is often called a **factory**, and it does the job of the v1 `ClusterTemplateInstance`.
 
 ## When to reach for it
 
@@ -37,7 +37,7 @@ spec:
     mode: strict
 ```
 
-The **parent** lists namespaces and emits one child `TemplateInstance` per match. Child instances live in the `provider` namespace; the child `Template`'s default [`targetNamespaces`](../concepts/target-namespaces.md) (its own namespace) already allows that.
+The **parent** takes a list of namespace names and emits one child `TemplateInstance` per name. Child instances live in the `provider` namespace; the child `Template`'s default [`targetNamespaces`](../concepts/target-namespaces.md) (its own namespace) already allows that.
 
 ```yaml
 apiVersion: templates.v2.stakater.com/v2alpha1
@@ -48,15 +48,15 @@ metadata:
 spec:
   parameters:
     - name: namespaces
+      type: array
       required: true
   gotemplate: |
-    {{- range $ns := .parameters.namespaces }}
-    {{- if and (hasKey (default dict (index $ns.metadata "labels")) "team") (not (hasKey $ns.metadata "deletionTimestamp")) }}
+    {{- range $name := .parameters.namespaces }}
     ---
     apiVersion: templates.v2.stakater.com/v2alpha1
     kind: TemplateInstance
     metadata:
-      name: quota-{{ $ns.metadata.name }}
+      name: quota-{{ $name }}
       namespace: provider
     spec:
       templateRef:
@@ -64,8 +64,7 @@ spec:
         namespace: provider
       parameters:
         - name: namespace
-          value: {{ $ns.metadata.name | quote }}
-    {{- end }}
+          value: {{ $name | quote }}
     {{- end }}
   outputs:
     - name: children
@@ -81,7 +80,45 @@ spec:
     mode: revert
 ```
 
-Bind the parent with a LIST of namespaces, exactly as in [the fan-out guide](./rendering-to-many-namespaces.md#2-bind-it-listing-all-namespaces). The operator creates a child `TemplateInstance` per `team` namespace, each of which renders its `ResourceQuota`. The `deletionTimestamp` check drops the child when its namespace is being deleted; without it, the `strict` child would block the namespace deletion.
+The parent needs `sync.mode: revert` or `strict`. Under the default `off` it freezes after its first clean apply and no longer follows label changes.
+
+## Bind the parent
+
+The parent's instance selects the namespaces by label and passes their names:
+
+```yaml
+apiVersion: templates.v2.stakater.com/v2alpha1
+kind: TemplateInstance
+metadata:
+  name: namespace-quota-parent
+  namespace: provider
+spec:
+  templateRef:
+    name: namespace-quota-parent
+    namespace: provider
+  parameters:
+    - name: namespaces
+      valueFrom:
+        objectFieldRef:
+          apiVersion: v1
+          kind: Namespace
+          labelSelector:
+            matchExpressions:
+              - key: team
+                operator: Exists
+          jsonPath: .items[*].metadata.name
+```
+
+The operator creates a child `TemplateInstance` per `team` namespace, each of which renders its `ResourceQuota`.
+
+| Situation | Result |
+|-----------|--------|
+| A namespace gains the label | The parent adds its child. |
+| A namespace loses the label | The parent removes its child, and the child removes its `ResourceQuota`. |
+| No namespace matches | The list is empty, and the parent removes every child. A selector with a typo does this too. |
+| A matched namespace is being deleted | The LIST leaves it out, and the parent removes its child. The `strict` child therefore does not block the namespace deletion. |
+
+For a rule that a label selector cannot express, list every `Namespace` and filter in the parent's template, as described in [the fan-out guide](./rendering-to-many-namespaces.md#filtering-in-the-template).
 
 ## One place to read health
 
@@ -94,6 +131,10 @@ kubectl get templateinstance namespace-quota-parent -n provider \
 ```
 
 The `[?(...)]` filter is a list query, so each value is a JSON-encoded list.
+
+## Where the children live
+
+This guide keeps every child in the `provider` namespace, so tenants do not see them and the child `Template` needs no `targetNamespaces`. The other option is to put each child **into the namespace it serves** (`namespace: {{ $name }}` on the rendered `TemplateInstance`). The tenant can then read the child's status, and deleting the namespace takes the child with it. For that layout the child `Template` must allow those namespaces through [`targetNamespaces`](../concepts/target-namespaces.md), and each child can drop its `namespace` parameter and render into its own namespace by default.
 
 ## Naming
 
