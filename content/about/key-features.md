@@ -8,6 +8,8 @@ A `Template` exposes exactly one of two engines, enforced by an API-level valida
 
 `spec.gotemplate` is a string parsed with Go's [`text/template`](https://pkg.go.dev/text/template) plus [Sprig functions](https://masterminds.github.io/sprig/). The output may emit one or more Kubernetes manifests separated by YAML document markers. The following Sprig functions are removed for safety: `env`, `expandenv`, `getHostByName`.
 
+Rendering is strict: a reference to a value that does not exist fails the render and names the missing key, instead of silently emitting `<no value>`. See [Gotemplate](../concepts/gotemplate.md#missing-keys-are-an-error).
+
 ### Helm
 
 `spec.helm` references a chart by repository URL, chart name, and `SemVer` 2 version:
@@ -29,6 +31,10 @@ Both engines see the same context object:
 !!! important
     If a rendered manifest omits `metadata.namespace`, the operator sets it to the `TemplateInstance`'s namespace before applying.
 
+## Typed parameters
+
+A `Template` declares the parameters it accepts. Each one may carry a literal default (a string, number, bool, list, or object), a `type` that is validated, and rules: `required` forces the consumer to supply a value, `disableOverride` forbids it, and `exposeInStatus` publishes the resolved value. See [Parameters](../concepts/parameters.md).
+
 ## Dynamic parameter resolution
 
 `TemplateInstance` parameter overrides may resolve their value at render time:
@@ -39,9 +45,15 @@ Both engines see the same context object:
 | ConfigMap | `valueFrom.configMapKeyRef` | A specific key |
 | Any resource | `valueFrom.objectFieldRef` | A JSONPath expression evaluated against the resource (GET mode) or against a list of resources (LIST mode, when `name` is omitted) |
 
-`objectFieldRef` returns a scalar in GET mode; it always returns a list in LIST mode so templates can `{{range}}` safely. With `sync.mode: revert` or `strict`, the operator dynamically watches every resource referenced by `valueFrom`, and re-reconciles the `TemplateInstance` when the source changes.
+`objectFieldRef` returns the value of one field in GET mode; it always returns a list in LIST mode so templates can `{{range}}` safely. A LIST can be narrowed to the namespaces that match a `namespaceSelector`, and to the objects that match a `labelSelector`. A LIST that matches nothing is an empty list, not an error.
 
-A `defaultValue` may be set on each `TemplateInstance` parameter; it is used only when paired with `valueFrom`, and applies whenever the `valueFrom` resolution fails (missing resource, missing key, JSONPath error, and so on).
+With `sync.mode: revert` or `strict`, the operator dynamically watches every resource referenced by `valueFrom`, and re-reconciles the `TemplateInstance` when the source changes.
+
+A `defaultValue` may be set on each `TemplateInstance` parameter; it is used only when paired with `valueFrom`, and applies when the source cannot be read (missing resource, missing key, missing permission, and so on). A fallback is recorded in status, so it does not go unnoticed.
+
+## Per-instance identity
+
+By default the operator reads `valueFrom` sources with its own service account. With `spec.serviceAccountRef`, a `TemplateInstance` names a `ServiceAccount` in its own namespace, and the operator reads and watches the sources as that account. A tenant can then read only what its own RBAC allows. See [Resolution identity](../concepts/parameters.md#resolution-identity).
 
 ## Target namespace control
 
@@ -55,11 +67,29 @@ A `defaultValue` may be set on each `TemplateInstance` parameter; it is used onl
 
 If a `TemplateInstance` is created in a non-permitted namespace, the controller sets the `TargetNamespaceAllowed` condition to `False` and refuses to render.
 
+## Drift protection
+
+`Template.spec.sync.mode` selects how far the operator follows the resources it rendered:
+
+- `off` (default): apply once, then freeze. Manual edits survive, and later input changes are not applied.
+- `revert`: keep reconciling. Drift is reverted, and a deleted resource is created again.
+- `strict`: everything `revert` does, plus an admission webhook that rejects edits and deletes of rendered resources.
+
+`sync.ignoreFields` exempts field paths, for example `spec.replicas` under an autoscaler. See [Sync](../concepts/sync.md).
+
+## Outputs
+
+`Template.spec.outputs` reads values back from the rendered resources into `TemplateInstance.status.outputs`: an allocated address, a generated name, the health of every rendered workload. A consumer, or another `Template`, reads them from one object. See [Outputs](../concepts/outputs.md).
+
 ## Lifecycle and clean-up
 
-- Every rendered resource carries a finalizer (`templates.v2.stakater.com/template-instance-resource`) so the operator can clean up before the API server garbage-collects.
 - `Template` deletion is **blocked** while any `TemplateInstance` references it, the controller publishes the `Deleting` condition with reason `DeletionBlocked`.
-- `TemplateInstance` deletion sweeps every resource recorded in `status.renderedResources`, removes the finalizer, then removes its own finalizer.
+- `TemplateInstance` deletion disposes of every resource the instance owns, then removes the instance's finalizer.
+- Resources that a new render no longer contains are cleaned up after a successful apply.
+- A rendered resource annotated `templates.v2.stakater.com/deletion-policy: Orphan` is kept, not deleted, when the operator stops managing it. Helm's `helm.sh/resource-policy: keep` works as an alias.
+- The operator deletes only what it can prove it applied. A label that another controller copied onto its own object does not put that object at risk.
+
+See [Lifecycle](../concepts/lifecycle.md).
 
 ## Status reporting
 
@@ -71,14 +101,23 @@ Every CR exposes:
 
 `TemplateInstance` additionally exposes:
 
-- `status.resolvedParameters`, the source map for each parameter after merging defaults and overrides.
+- `status.resolvedParameters`, the source of each parameter after merging defaults and overrides, and whether it fell back to its `defaultValue`.
 - `status.renderedResources`, identity (`apiVersion`/`kind`/`name`/`namespace`) plus per-resource `observedGeneration` and `status` (empty for successfully applied, `Failed` when the operator is retrying) for every applied resource.
 - `status.resolvedTemplateRef`, the `name`/`namespace`/`generation` of the `Template` that was actually rendered.
+- `status.matchedNamespaces`, the namespaces a `namespaceSelector` parameter read.
+- `status.outputs`, the values extracted by the `Template`'s outputs.
+
+See [Status](../concepts/status.md).
+
+## Metrics
+
+The operator republishes the state of every `TemplateInstance` as Prometheus series: its phase, its `Ready` and `Synced` conditions, the number of rendered resources, and a reconcile counter for each instance. A failed template distribution can therefore raise an alert. See [Logs and metrics](../architecture/logs-metrics.md).
 
 ## Validation at template-creation time
 
 The `Template` controller dry-run renders new and updated templates as soon as they are created. For Helm templates this includes pulling the chart, verifying the source is reachable, and rendering with the `valuesTemplate` output. The result is reported via:
 
+- `ParametersValid`, every parameter default matches its declared type.
 - `Valid`, template spec parses and renders.
 - `SourceAccessible`, for Helm: chart could be pulled.
 - `DryRunRendered`, render produces valid YAML.

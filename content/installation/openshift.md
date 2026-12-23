@@ -26,7 +26,10 @@ oc get pods -n template-operator-system --watch
 
 The deployment is named `template-operator-v2-controller-manager` and should reach `Ready 1/1`.
 
-Then grant the operator the kinds your `Template`s use, as described in [Granting permissions to rendered kinds](./kubernetes.md#granting-permissions-to-rendered-kinds).
+Then grant the operator the kinds your `Template`s use, as described in [Granting permissions to rendered kinds](./kubernetes.md#granting-permissions-to-rendered-kinds). The [chart values](./kubernetes.md#chart-values), the [impersonation grant](./kubernetes.md#granting-impersonation-for-serviceaccountref), and the [upgrade steps](./kubernetes.md#upgrading) are the same as on Kubernetes.
+
+!!! note "Use the full resource names with `oc` and `kubectl`"
+    OpenShift has its own `Template` and `TemplateInstance` kinds, in the `template.openshift.io` group. The short names `template` and `templateinstance` can resolve to those. Use `templates.templates.v2.stakater.com` and `templateinstances.templates.v2.stakater.com`.
 
 ## Without cert-manager
 

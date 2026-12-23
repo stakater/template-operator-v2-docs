@@ -108,6 +108,12 @@ status:
 
 The operator retries a refused instance after an increasing delay, and also reconciles it when the `Template` or the `TemplateInstance` changes. A label change on the consumer namespace does not trigger a reconcile by itself, and an instance that is already applied is not checked again until it reconciles (under `sync.mode: off` it is frozen). To resolve, either widen the `Template`'s policy to include the consumer namespace, or move the `TemplateInstance` to a namespace the policy already permits.
 
+## What the policy does not control
+
+`targetNamespaces` decides where a `TemplateInstance` may **exist**. It does not decide where the rendered resources go: a rendered manifest that sets `metadata.namespace` is applied to that namespace, whatever the policy says. The operator's RBAC is the limit for that; see [where rendered resources land](./security.md#where-rendered-resources-land).
+
+The policy is also separate from [`objectFieldRef.namespaceSelector`](./parameters.md#choosing-what-a-list-reads), which selects the namespaces a parameter **reads** from.
+
 ## RBAC required
 
 The operator's service account needs `get` on `Namespace` to read consumer-namespace labels for selector mode. This is pre-granted by the chart.

@@ -6,11 +6,11 @@ By default a `TemplateInstance` is "fire-and-forget": rendered resources are app
 
 `Template.spec.sync.mode` is `off`, `revert`, or `strict`. It defaults to `off` when `spec.sync` is omitted.
 
-| Mode | Continuous reconcile reverts drift? | Admission webhook blocks edits? |
-|------|--------------------------------------|----------------------------------|
-| `off` | no | no |
-| `revert` | yes | no |
-| `strict` | yes | yes |
+| Mode | Follows `Template`, instance, and source changes? | Reverts drift? | Recreates a deleted resource? | Admission webhook blocks edits? |
+|------|---------------------------------------------------|----------------|-------------------------------|----------------------------------|
+| `off` | only until the first clean apply | no | no | no |
+| `revert` | yes | yes | yes | no |
+| `strict` | yes | yes | yes | yes |
 
 The chart installs the admission webhook in every mode, and it sees every rendered resource; it denies a change only when the owning `Template` uses `strict`. Because the webhook uses `failurePolicy: Fail`, the API server rejects UPDATE and DELETE on rendered resources in every mode while the operator is down.
 
@@ -25,13 +25,31 @@ spec:
 
 ## `off`: create once, then frozen
 
-Resources are applied until the first clean pass (every resource applied, nothing left to clean up). The instance then freezes: no input change re-applies anything — not a `Template` edit, not a `TemplateInstance` edit (parameters included), not a change in a `valueFrom` source. Manual edits to the rendered resources survive. A manually deleted resource is not recreated: it stays in `Terminating`, because the operator's finalizer is not released (as under [`revert`](#revert-continuous-reconcile-no-admission-block)). The freeze start is recorded in `status.firstAppliedAt`.
+Resources are applied until the first clean pass (every resource applied, nothing left to clean up). The instance then freezes: no input change re-applies anything — not a `Template` edit, not a `TemplateInstance` edit (parameters included), not a change in a `valueFrom` source. Manual edits to the rendered resources survive, and a manually deleted resource stays deleted. The freeze start is recorded in `status.firstAppliedAt`.
 
 To resume management, flip the `Template`'s `sync.mode` to `revert` or `strict`: the next reconcile applies the current render, and all accumulated input changes land at once (overwriting manual edits). Flipping back to `off` freezes again immediately.
 
 Outputs stay live while frozen: the operator keeps reading the rendered resources and refreshing `status.outputs` — for example a `LoadBalancer` IP that is only assigned after the apply.
 
 **Usage**: when other controllers or users own the resources after creation, such as an HPA scaling a `Deployment`'s `replicas`, cert-manager rotating a `Secret`'s `data`, or GitOps editing fields the operator only seeded.
+
+### What counts as the first clean apply
+
+A pass is clean when every rendered resource applied and no leftover resource is waiting to be removed. A failed first apply keeps retrying, and the freeze starts only once a pass is clean. Two outcomes count as clean although they may not be what you intended:
+
+- **A `defaultValue` fallback.** If a parameter's source does not exist yet when the instance first applies (the CRD is not installed, the `Secret` or object is created later, a `RoleBinding` is missing), the instance renders the default and freezes. It does not re-read the source when the source appears or becomes readable. Under `off`, create the sources before the instance, or omit `defaultValue` so that the instance stays `Failed` and retries every 30 seconds until the source resolves.
+- **An empty list.** An `objectFieldRef` without `name` that matches nothing yet resolves to an empty list. The instance renders nothing for it, freezes, and does not pick up objects that match later.
+
+`status.firstAppliedAt` is recorded in every mode, so an instance that already applied under `revert` or `strict` freezes at once when the mode changes to `off`.
+
+### What a frozen instance still does
+
+- It refreshes `status.outputs`.
+- It reports `Synced=False` with reason `Frozen`. This is the normal state, not an error.
+- It keeps `status.observedGeneration` in step with `metadata.generation`, although the change is not applied. Health checks that compare the two, such as the ones that Flux runs, therefore see a settled instance and not one in progress.
+- It releases its parameter watches, so a `Secret`, `ConfigMap`, or object that changes afterwards is not observed at all.
+
+Annotating or editing a frozen instance does not re-render it. An instance that is not `Ready` is not frozen: if its `Template` disappears, for example, the instance reports `TemplateNotFound`, and when the `Template` returns the instance is applied in full once more before it freezes again.
 
 ### Limitation: templated output sources need `exposeInStatus`
 
@@ -44,19 +62,21 @@ Plan for two consequences:
 
 ## `revert`: continuous reconcile, no admission block
 
-The controller, on every reconcile of the `TemplateInstance`, re-applies the rendered output to every owned resource:
+The controller, on every reconcile of the `TemplateInstance`, compares each rendered resource with the live cluster:
 
-1. Fetch the live object.
+1. Fetch the live object. If it is missing or being deleted, apply the desired object.
 1. Run a server-side dry-run apply on a copy of the desired object to fill in API-server defaults.
 1. Compare the dry-run result with the live object, ignoring `ignoreFields`.
 1. If they differ, apply the desired object, overwriting the drift.
 
 External edits are accepted by the API server and then brought back in line with the rendered output on the next reconcile. The webhook does not block edits in this mode, so the edit is not blocked at admission time, the convergence happens during the controller's normal reconcile loop.
 
+The operator watches the rendered kinds in the namespaces it rendered into, so an edit or a delete of a rendered resource triggers a reconcile at once. The watches also resync every 30 seconds, which means an instance under `revert` or `strict` is checked at least that often.
+
 **Usage**: for resources that may legitimately be edited from time to time (for example by a debugging engineer) but must always converge back to the rendered baseline.
 
-!!! warning "`revert` does not recover a deleted resource"
-    `revert` reverts in-place *edits*, not deletions. If someone deletes a managed resource by hand, the operator's finalizer leaves it stuck in `Terminating`: the drift check compares the still-matching spec and detects no drift, so the object is never re-created, yet the finalizer is never released — and the owning `TemplateInstance` keeps reporting `Ready`. Use `strict` for resources that must not be deleted; it rejects the `DELETE` at admission instead. (Tracked upstream: a deletion under `revert` should either be reverted or surfaced on the `Synced` condition.)
+!!! note "A deleted resource is created again"
+    If someone deletes a rendered resource by hand, the delete completes and the operator applies the resource again on the next reconcile. On operator release v0.0.8 or earlier, the deleted resource stays in `Terminating` and is not created again. That is the old rendered-resource finalizer; see [Resources rendered by v0.0.8 or earlier](./lifecycle.md#resources-rendered-by-v008-or-earlier).
 
 ## `strict`: continuous reconcile **plus** admission webhook
 
@@ -68,9 +88,31 @@ Everything `revert` does, plus a `ValidatingWebhookConfiguration` that intercept
 
 Users get an immediate API error at admission time rather than a delayed revert.
 
+The rule applies to every writer, not only to people. A controller that writes to the metadata or spec of a `strict` resource is rejected too, so list the fields such a controller owns in `ignoreFields`. Writes to a subresource, such as a controller's `status` update, are not intercepted.
+
 The webhook is a single, **cluster-wide** `ValidatingWebhookConfiguration`, shared by every `strict` `Template`. It matches UPDATE/DELETE on all resources but narrows to managed ones with a `matchConditions` filter on the operator's ownership label, so it only evaluates objects the operator owns. The published Helm chart ships it with that filter in place; take care if you render the chart's manifests yourself, because a build of the webhook without that filter intercepts every write in the cluster.
 
 **Usage**: for mandatory policy resources such as `NetworkPolicy`, `RoleBinding`, or image-pull `Secret`s, where edits should be impossible, not just transient.
+
+!!! warning "`strict` resources and namespace deletion"
+    The webhook also rejects the deletes that Kubernetes itself sends when a namespace is removed. A namespace that holds `strict` resources stays in `Terminating` while a `TemplateInstance` in **another** namespace still renders them. Stop rendering into the namespace first, or delete the instance. A fan-out driven by a LIST does this on its own, because a LIST leaves a terminating namespace out and the operator then removes what it rendered there.
+
+### Checking that `strict` is enforced
+
+`strict` depends on the webhook. If the operator runs without `--enable-webhooks`, or the `ValidatingWebhookConfiguration` is missing, edits are no longer rejected and protection degrades to what `revert` gives. A `strict` `Template` reports this on its `EnforcementActive` condition:
+
+| Status | Reason | Meaning |
+|--------|--------|---------|
+| `True` | `WebhookActive` | A `ValidatingWebhookConfiguration` carries the `sync-enforcement.templates.v2.stakater.com` webhook. The message names it. |
+| `False` | `WebhookInactive` | The operator runs without `--enable-webhooks`, or no configuration carries the webhook. |
+| `Unknown` | `WebhookStateUnknown` | The operator could not list the webhook configurations. The message quotes the error. |
+
+```bash
+kubectl get template <name> -n <provider-namespace> \
+  -o jsonpath='{.status.conditions[?(@.type=="EnforcementActive")]}'
+```
+
+The condition does not change the `Template`'s phase, and it is removed when the mode is no longer `strict`. It is evaluated when the `Template` reconciles, so after you repair the install, annotate the `Template` to check again. The condition is set on `gotemplate` `Template`s; a Helm `Template` does not report it.
 
 ## `ignoreFields`
 
@@ -96,21 +138,23 @@ sync:
 
 The operator always excludes server-managed metadata from the drift comparison even without explicit ignore entries: `resourceVersion`, `managedFields`, `generation`, `uid`, `creationTimestamp`, and `status` are never considered drift.
 
+One annotation is always compared, even when `metadata.annotations` is ignored: a change to the rendered [`deletion-policy`](./lifecycle.md#deletion-policy) annotation counts as drift, so a newly added `Orphan` always reaches the cluster.
+
 !!! note "`ignoreFields` does not protect a field from a re-apply"
     `ignoreFields` only controls drift detection (and, in `strict`, the webhook). When the operator re-applies a resource for another reason, it applies the full render, so a field that the template sets returns to the rendered value. For a field that another controller owns, such as `spec.replicas` under an HPA, leave the field out of the template.
 
 ## Ownership metadata used by sync
 
-When `sync` is enabled, every rendered resource is stamped with:
+Every rendered resource is stamped with the following metadata, in every sync mode:
 
 | Metadata | Key | Value |
 |----------|-----|-------|
 | Label | `templates.v2.stakater.com/instance` | The `TemplateInstance`'s name |
 | Annotation | `templates.v2.stakater.com/instance-ref` | `<namespace>/<name>` of the owning `TemplateInstance` |
 
-The webhook keys off both. `instance-ref` lets it find the owning `TemplateInstance` (and through it, the `Template`'s sync config) without listing.
+The webhook keys off both. The label is what the `matchConditions` filter selects on. `instance-ref` lets the webhook find the owning `TemplateInstance` (and through it, the `Template`'s sync config) without listing, and lets the drift watch map a changed resource back to its instance.
 
-These are separate from the orphan-cleanup ownership labels (`instance-uid` / `instance-name` / `instance-namespace`) covered in [Lifecycle](./lifecycle.md).
+The other ownership labels (`instance-uid` / `instance-name` / `instance-namespace`) are covered in [Lifecycle](./lifecycle.md#ownership-metadata-stamped-on-every-rendered-resource).
 
 ## The `Synced` condition
 
@@ -122,12 +166,18 @@ status:
     - type: Synced
       status: "True"
       reason: SyncActive
-      message: "drift watches and enforcement are active"
+      message: "Sync is active; rendered resources are being watched for drift"
 ```
+
+| Status | Reason | Meaning |
+|--------|--------|---------|
+| `True` | `SyncActive` | The drift watches are in place. |
+| `False` | `SyncActive` | The drift watches could not be set up. The message quotes the error. |
+| `False` | `Frozen` | The mode is `off` and the instance is frozen after its first clean apply. |
 
 `Ready` continues to reflect overall reconciliation success. A failed drift revert surfaces through the existing `Applied=False, Reason=ApplyFailed`.
 
-Under `off`, an instance reports `Synced=False` with reason `Frozen` after its first clean apply. This is the normal state, not an error.
+Under `off`, an instance has no `Synced` condition until its first clean apply. After that it reports `Synced=False` with reason `Frozen`. This is the normal state, not an error.
 
 ## Webhook certificate
 
@@ -143,13 +193,13 @@ If the webhook fires on a managed resource and finds the owning `TemplateInstanc
 
 ### Owning TemplateInstance not found
 
-If the `templates.v2.stakater.com/instance-ref` annotation on a managed resource points at a `TemplateInstance` that no longer exists, the webhook allows the request. No owner means no enforcement is possible. Same root cause as above: a finalizer was bypassed manually, or the resource was created with an `instance-ref` pointing at a not-yet-existing `TemplateInstance` (the supported [adoption path](./lifecycle.md#opt-in-pre-stamp-the-instance-ref-annotation)).
+If the `templates.v2.stakater.com/instance-ref` annotation on a managed resource points at a `TemplateInstance` that no longer exists, the webhook allows the request. No owner means no enforcement is possible. Same root cause as above: a finalizer was bypassed manually, or the labels and the annotation were put on the resource by hand.
 
 In both cases, the controller's normal reconcile path will still surface the issue via the affected `TemplateInstance`'s status.
 
 ## Disabling sync
 
-Setting `spec.sync.mode: off` (or removing `spec.sync` entirely) on the `Template` releases the operator's drift watches on every dependent `TemplateInstance`'s rendered resources at the next reconcile.
+Setting `spec.sync.mode: off` (or removing `spec.sync` entirely) on the `Template` releases the operator's drift watches on every dependent `TemplateInstance`'s rendered resources at the next reconcile. An instance that already applied cleanly freezes in the same pass.
 
 ## See also
 

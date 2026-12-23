@@ -51,10 +51,12 @@ nav:
       - how-to-guides/deploying-helm-charts.md
       - how-to-guides/deploying-private-helm-charts.md
       - how-to-guides/parameters-and-overrides.md
+      - how-to-guides/reading-parameters-as-a-serviceaccount.md
       - how-to-guides/target-namespaces.md
       - how-to-guides/parameter-validation.md
       - how-to-guides/drift-protection.md
       - how-to-guides/orphan-resource-handling.md
+      - how-to-guides/keeping-resources-on-delete.md
   - Reference:
       - reference/api.md
       - reference/versioning-and-compatibility.md

@@ -17,7 +17,7 @@ help: ## Show this help.
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 .PHONY: api-reference
-api-reference: crd-ref-docs $(WORK_DIR)/operator/api/v2alpha1 ## Generate content/reference/api.md from the operator Go source.
+api-reference: crd-ref-docs operator-source ## Generate content/reference/api.md from the operator Go source.
 	$(CRD_REF_DOCS) \
 		--source-path=$(WORK_DIR)/operator/api/v2alpha1 \
 		--config=crd-ref-docs.yaml \
@@ -26,7 +26,7 @@ api-reference: crd-ref-docs $(WORK_DIR)/operator/api/v2alpha1 ## Generate conten
 		--output-path=content/reference/api.md
 	@sed -i 's|\[AllowDeny\](#allowdeny)|AllowDeny|g' content/reference/api.md
 	@sed -i '1i <!-- markdownlint-disable -->' content/reference/api.md
-	@echo "Wrote content/reference/api.md (OPERATOR_REF=$(OPERATOR_REF))"
+	@echo "Wrote content/reference/api.md (OPERATOR_REF=$(OPERATOR_REF), commit $$(git -C $(WORK_DIR)/operator rev-parse --short HEAD))"
 
 .PHONY: crd-ref-docs
 crd-ref-docs: $(CRD_REF_DOCS) ## Download crd-ref-docs locally if necessary.
@@ -52,13 +52,15 @@ mv $(1) $(1)-$(3) ;\
 ln -sf $(notdir $(1))-$(3) $(1)
 endef
 
-$(WORK_DIR)/operator/api/v2alpha1:
+# Phony on purpose. A file target is skipped once the clone exists, and the
+# reference then comes from the commit that was cloned first, not from
+# OPERATOR_REF. FETCH_HEAD works for a branch and for a tag.
+.PHONY: operator-source
+operator-source: ## Fetch the operator source at OPERATOR_REF into the work directory.
 	@mkdir -p $(WORK_DIR)
-	@if [ -d "$(WORK_DIR)/operator/.git" ]; then \
-		cd $(WORK_DIR)/operator && git fetch origin $(OPERATOR_REF) && git checkout $(OPERATOR_REF) && git reset --hard origin/$(OPERATOR_REF); \
-	else \
-		git clone --depth=20 --branch $(OPERATOR_REF) $(OPERATOR_REPO) $(WORK_DIR)/operator; \
-	fi
+	@[ -d "$(WORK_DIR)/operator/.git" ] || git init -q $(WORK_DIR)/operator
+	@git -C $(WORK_DIR)/operator fetch -q --depth=1 $(OPERATOR_REPO) $(OPERATOR_REF)
+	@git -C $(WORK_DIR)/operator checkout -q -f --detach FETCH_HEAD
 
 .PHONY: clean
 clean: ## Remove the work directory used by api-reference.

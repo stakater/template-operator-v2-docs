@@ -53,11 +53,32 @@ spec:
 
 `type` controls how literal strings are validated:
 
-- `string`: any value is accepted.
+- `string`: any scalar value is accepted.
 - `number`: must parse via `strconv.ParseFloat`. `"3"`, `"3.14"`, `"-2.5e10"` pass; `"three"` fails.
 - `bool`: must parse via `strconv.ParseBool`. `"true"`/`"false"`/`"1"`/`"0"` pass; `"yes"` does not.
+- `array`: the value must be a list.
+- `object`: the value must be a map.
 
 `objectFieldRef` may resolve to native Go types (lists, maps). When `type` is set to a scalar (`string`/`number`/`bool`), composite values are rejected: a list-valued JSONPath cannot satisfy `type: string`.
+
+The `array` and `object` types suit two cases. The first is a parameter that the instance fills from an `objectFieldRef` in LIST mode, which always yields a list. The second is a list or object default on the `Template`:
+
+```yaml
+spec:
+  parameters:
+    - name: namespaces
+      type: array
+      required: true          # the instance supplies it through objectFieldRef
+    - name: resources
+      type: object
+      value:                  # a default that is an object, not a string
+        limits:
+          cpu: 500m
+```
+
+A literal instance `value` is always a string, so it never satisfies `array` or `object`. A parameter without a default and without an override resolves to the empty value of its type: `""`, `[]`, or `{}`.
+
+A default that does not match its `type` is caught on the `Template` itself, which becomes `Invalid` with `ParametersValid=False, Reason=InvalidParameter`.
 
 Type mismatches surface as:
 
@@ -67,7 +88,7 @@ status:
     - type: ParametersValid
       status: "False"
       reason: InvalidParameter
-      message: "parameter \"replicas\" type mismatch: expected number, got \"two\""
+      message: "parameter \"replicas\": expected number, got \"two\""
 ```
 
 ## Required parameters
@@ -121,10 +142,12 @@ Treat `exposeInStatus` as a public-information signal. Never set it on parameter
 
 | Condition | Reason | When |
 |-----------|--------|------|
-| `ParametersValid` | `InvalidParameter` | Type mismatch on literal default; type mismatch on resolved override; missing `required` parameter; unknown parameter on instance. |
+| `ParametersValid` | `InvalidParameter` | Type mismatch on literal default; type mismatch on resolved override; missing `required` parameter; unknown parameter on instance; malformed selector on an `objectFieldRef`. |
 | `ParametersValid` | `OverrideNotAllowed` | Instance attempts to override a `disableOverride: true` parameter. |
 | `ParametersValid` | `ParameterResolutionFailed` | A `valueFrom` source could not be resolved. |
-| `ParametersValid` | `AllParametersResolved` | All parameters resolved successfully. |
+| `ParametersValid` | `ParameterAccessDenied` | The identity that reads the parameters lacks RBAC for a `valueFrom` source. |
+| `ParametersValid` | `ServiceAccountNotFound`, `ImpersonationNotPermitted` | The `spec.serviceAccountRef` identity cannot be used. |
+| `ParametersValid` | `AllParametersResolved` | All parameters resolved successfully. The message names any parameter that fell back to its `defaultValue`. |
 
 ## Adopting these fields incrementally
 

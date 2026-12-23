@@ -2,8 +2,8 @@
 
 Examples of configuring `Template.spec.sync` to control drift on rendered resources. For the three modes, the comparison rules, and what each one does internally, see [Sync](../concepts/sync.md).
 
-!!! warning "Cert-manager prerequisite"
-    `sync.mode: strict` requires cert-manager to be installed on the cluster, since the operator's validating webhook needs TLS. The Helm chart provisions a self-signed `Issuer` and a `Certificate`, but it does not install cert-manager itself.
+!!! warning "Webhook certificate prerequisite"
+    `sync.mode: strict` relies on the operator's validating webhook, which needs a TLS certificate. By default the Helm chart issues it through cert-manager: it provisions a self-signed `Issuer` and a `Certificate`, but it does not install cert-manager itself. On OpenShift the service-ca operator can issue the certificate instead; see [Installation](../installation/overview.md).
 
 ## Scenario 1: enforce a baseline NetworkPolicy (strict)
 
@@ -35,6 +35,20 @@ spec:
 
 An attempt by a consumer to `kubectl edit` the rendered `NetworkPolicy` is rejected by the admission webhook with a message that points back at the owning `TemplateInstance`. The operator's own reconciles pass through unhindered.
 
+```console
+$ kubectl -n team-a delete networkpolicy deny-cross-tenant
+Error from server (Forbidden): admission webhook "sync-enforcement.templates.v2.stakater.com" denied the request:
+resource is managed by sync-enabled TemplateInstance team-a/tenant-network-policy; deletion is not allowed
+```
+
+Bill confirms that the webhook is really in place. Without it, `strict` protects no more than `revert`:
+
+```bash
+kubectl -n provider get template tenant-network-policy \
+  -o jsonpath='{.status.conditions[?(@.type=="EnforcementActive")].status}'
+# True
+```
+
 ## Scenario 2: keep a Deployment in sync but let HPA scale it (revert + ignoreFields)
 
 Bill publishes a `Deployment` and wants the rendered shape preserved on every reconcile, but Anna runs a `HorizontalPodAutoscaler` against it. Strict mode would block HPA's updates to `spec.replicas`. Revert mode plus `ignoreFields` is the right tool.
@@ -54,6 +68,10 @@ spec:
 
 The controller reverts any drift in the rest of the `Deployment` spec on the next reconcile, but leaves `spec.replicas` and `metadata.annotations` to whoever last wrote them.
 
+Leave `replicas` out of the template as well. `ignoreFields` only stops drift detection; when the operator applies the `Deployment` for another reason, a `replicas` value in the template is written again.
+
+If someone deletes the `Deployment` by hand, the operator creates it again on the next reconcile.
+
 ## Scenario 3: bootstrap a resource that another controller will own (off)
 
 Bill publishes a `Certificate` for cert-manager to rotate. After cert-manager picks it up, it rewrites the associated `Secret`'s `data` field on rotation. The default `sync.mode: off` is what Bill wants:
@@ -67,7 +85,31 @@ spec:
   # sync omitted -> mode defaults to off
 ```
 
-Resources are applied once and then left alone: after the first clean apply the instance freezes, and neither `Template` nor `TemplateInstance` changes re-apply anything (see [Sync](../concepts/sync.md)).
+Resources are applied once and then left alone: after the first clean apply the instance freezes, and neither `Template` nor `TemplateInstance` changes re-apply anything (see [Sync](../concepts/sync.md)). A resource that is deleted by hand stays deleted.
+
+A frozen instance says so in its status:
+
+```yaml
+status:
+  firstAppliedAt: "2026-12-01T10:15:00Z"
+  conditions:
+    - type: Synced
+      status: "False"
+      reason: Frozen
+```
+
+## Scenario 4: roll out a Template change to frozen instances
+
+Bill has changed a `Template` that uses `sync.mode: off`, and wants the existing instances to pick the change up once. He switches the mode on, waits, and switches it off again:
+
+```bash
+kubectl -n provider patch template app-template --type merge -p '{"spec":{"sync":{"mode":"revert"}}}'
+# every instance applies the current render; manual edits to rendered resources are overwritten
+kubectl -n provider patch template app-template --type merge -p '{"spec":{"sync":{"mode":"off"}}}'
+# instances that applied cleanly freeze again at once
+```
+
+Check `status.resolvedTemplateRef.generation` on an instance to confirm that it rendered the new `Template` generation before you switch back.
 
 ## Verifying that sync is active
 
@@ -85,7 +127,7 @@ The `Ready` condition continues to reflect overall reconciliation success.
 
 ## Disabling sync without unbinding resources
 
-Changing `Template.spec.sync.mode` back to `off` (or removing `spec.sync` entirely) releases the drift watches on the next reconcile. The rendered resources stay in place; they are no longer enforced.
+Changing `Template.spec.sync.mode` back to `off` (or removing `spec.sync` entirely) releases the drift watches on the next reconcile. The rendered resources stay in place; they are no longer enforced, and an instance that already applied cleanly is frozen from that point.
 
 ## See also
 
