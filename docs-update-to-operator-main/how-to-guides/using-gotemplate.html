@@ -3093,10 +3093,10 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 </li>
       
         <li class="md-nav__item">
-  <a href="#booleans" class="md-nav__link">
+  <a href="#bool-parameters" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Booleans
+        bool parameters
       
     </span>
   </a>
@@ -3691,10 +3691,10 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 </li>
       
         <li class="md-nav__item">
-  <a href="#booleans" class="md-nav__link">
+  <a href="#bool-parameters" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Booleans
+        bool parameters
       
     </span>
   </a>
@@ -3872,7 +3872,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 {{ if index .instance.labels "env" }} ... {{ end }}
 </code></pre></div>
 <p>Sprig's <code>hasKey</code> and <code>dig</code> do not work on <code>.instance.labels</code>; use <code>index</code>. See <a href="../concepts/gotemplate.html#missing-keys-are-an-error">missing keys are an error</a>.</p>
-<h2 id="booleans">Booleans<a class="headerlink" href="#booleans" title="Permanent link">#</a></h2>
+<h2 id="bool-parameters"><code>bool</code> parameters<a class="headerlink" href="#bool-parameters" title="Permanent link">#</a></h2>
 <p>A value that an instance supplies is a string, and a non-empty string is always true in a Go template, the text <code>"false"</code> included. Compare the text:</p>
 <div class="highlight"><pre><span></span><code>{{- if eq (toString .parameters.tlsEnabled) "true" }}
 ...

@@ -3847,7 +3847,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 </table>
 <p><code>HTTP/2</code> is disabled by default for both metrics and webhook servers (see <a href="https://github.com/advisories/GHSA-qppj-fm5r-hxr3">GHSA-qppj-fm5r-hxr3</a> and <a href="https://github.com/advisories/GHSA-4374-p667-p6c8">GHSA-4374-p667-p6c8</a>).</p>
 <h2 id="container-image">Container image<a class="headerlink" href="#container-image" title="Permanent link">#</a></h2>
-<p>The image is built on the Red Hat Universal Base Image 9 (<code>ubi-micro</code>). It runs as the non-root user <code>65532</code>, and the chart applies a restricted security context: no privilege escalation, all capabilities dropped, and the <code>RuntimeDefault</code> seccomp profile. Helm keeps its cache in an <code>emptyDir</code> volume.</p>
+<p>The image is built on the Red Hat Universal Base Image 9 (<code>ubi-micro</code>). It runs as the non-root user <code>65532</code>, and the chart applies a restricted security context: no privilege escalation, all capabilities dropped, and <code>seccompProfile</code> set to <code>RuntimeDefault</code>. Helm keeps its cache in an <code>emptyDir</code> volume.</p>
 
 
 
