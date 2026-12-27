@@ -112,7 +112,7 @@ kubectl get template <name> -n <provider-namespace> \
   -o jsonpath='{.status.conditions[?(@.type=="EnforcementActive")]}'
 ```
 
-The condition does not change the `Template`'s phase, and it is removed when the mode is no longer `strict`. It is evaluated when the `Template` reconciles, so after you repair the install, annotate the `Template` to check again. The condition is set on `gotemplate` `Template`s; a Helm `Template` does not report it.
+The condition does not change the `Template`'s phase, and it is removed when the mode is no longer `strict`. It is evaluated when the `Template` reconciles, so after you repair the install, annotate the `Template` to check again. The operator sets the condition on a `Template` that uses `gotemplate`.
 
 ## `ignoreFields`
 
@@ -185,17 +185,17 @@ The webhook server needs TLS. The chart always runs the webhook, so every instal
 
 ## Webhook edge cases (strict mode)
 
-The validating webhook has two paths where it intentionally **allows** a request that you might expect it to reject. Both are unreachable through normal operation, but understanding them matters for the [security model](./security.md).
+The validating webhook has two paths where it intentionally **allows** a request that you might expect it to reject. Understanding them matters for the [security model](./security.md).
 
 ### Owning Template not found
 
-If the webhook fires on a managed resource and finds the owning `TemplateInstance`, but the referenced `Template` is gone, the webhook allows the request. The sync mode cannot be determined without the `Template`, and denying would permanently lock the resource. This state is only reachable if the `Template`'s finalizer has been manually removed.
+If the webhook fires on a managed resource and finds the owning `TemplateInstance`, but the referenced `Template` is gone, the webhook allows the request. The sync mode cannot be determined without the `Template`, and denying would permanently lock the resource. This state occurs when the `Template`'s finalizer was removed by hand, or when `spec.templateRef` names a `Template` that does not exist.
 
 ### Owning TemplateInstance not found
 
 If the `templates.v2.stakater.com/instance-ref` annotation on a managed resource points at a `TemplateInstance` that no longer exists, the webhook allows the request. No owner means no enforcement is possible. Same root cause as above: a finalizer was bypassed manually, or the labels and the annotation were put on the resource by hand.
 
-In both cases, the controller's normal reconcile path will still surface the issue via the affected `TemplateInstance`'s status.
+When the `Template` is missing, the `TemplateInstance` reports `TemplateResolved=False, Reason=TemplateNotFound`.
 
 ## Disabling sync
 

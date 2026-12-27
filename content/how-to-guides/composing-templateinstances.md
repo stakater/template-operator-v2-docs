@@ -1,14 +1,13 @@
 # Composing TemplateInstances
 
-A `Template` can render **`TemplateInstance`s** — a parent that fans out to one child instance per item, where each child renders the real resources. This is the pattern platform integrations are built on: it gives every item its own status, isolates failures, and keeps the watch count flat. A parent of this kind is often called a **factory**, and it does the job of the v1 `ClusterTemplateInstance`.
+A `Template` can render **`TemplateInstance`s** — a parent that fans out to one child instance per item, where each child renders the real resources. This is the pattern platform integrations are built on: it gives every item its own status and isolates failures. A parent of this kind is often called a **factory**, and it does the job of the v1 `ClusterTemplateInstance`.
 
 ## When to reach for it
 
 [Rendering to many namespaces](./rendering-to-many-namespaces.md) emits the target resources directly from one instance. Prefer **composition** instead when you want, per item:
 
 - **its own status** — each child `TemplateInstance` reports its own conditions, so you can see which item failed;
-- **failure isolation** — a malformed render for one item fails only that child, not the whole fan-out;
-- **a bounded, shared watch** — the parent holds one cluster-wide watch regardless of how many children it emits.
+- **failure isolation** — a malformed render for one item fails only that child, not the whole fan-out.
 
 ## The two Templates
 

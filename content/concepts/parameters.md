@@ -281,7 +281,7 @@ status:
 
 A LIST that matches nothing is not a failure either: it resolves to an empty list, and `defaultValue` is not used. Do not set `defaultValue` on a LIST-mode parameter; a string cannot stand in for a list.
 
-While a parameter is on its `defaultValue`, the operator re-reads the source every 2 minutes under `sync.mode: revert` and `strict`, so the real value is picked up once the source appears. Under `sync.mode: off` a fallback at the first clean apply is final; see [Sync](./sync.md#what-counts-as-the-first-clean-apply).
+While a parameter is on its `defaultValue` under `sync.mode: revert` or `strict`, the real value is picked up once the source appears: at once when the operator can watch the source, and within 2 minutes when it cannot. Under `sync.mode: off` a fallback at the first clean apply is final; see [Sync](./sync.md#what-counts-as-the-first-clean-apply).
 
 ## Resolution identity
 

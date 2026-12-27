@@ -26,28 +26,15 @@ The operator does not record Kubernetes `Event`s. Read the conditions on the CR,
 
 ## Metrics
 
-The metrics server is the standard controller-runtime metrics endpoint, exposed on `:8443` (`HTTPS`) or `:8080` (`HTTP`). It is disabled by default (`--metrics-bind-address=0`); enable it with `--metrics-bind-address=:8443`. When secure, requests are filtered by `WithAuthenticationAndAuthorization`, so callers need a `ClusterRole` granting access to the metrics endpoint (the chart provides `template-operator-v2-metrics-reader`).
+The metrics server is the standard controller-runtime metrics endpoint, exposed on `:8443` (`HTTPS`) or `:8080` (`HTTP`). The chart serves it on `:8443`. When secure, requests are filtered by `WithAuthenticationAndAuthorization`, so callers need a `ClusterRole` granting access to the metrics endpoint (the chart provides `template-operator-v2-metrics-reader`).
 
 The endpoint serves the controller-runtime defaults: `controller_runtime_reconcile_total`, `controller_runtime_reconcile_errors_total`, `controller_runtime_reconcile_time_seconds`, the work queue and client families, plus standard Go runtime metrics. On top of these, the operator publishes the state of every `TemplateInstance`.
 
 ### Scraping
 
-The chart does not turn the metrics endpoint on, and it ships no `ServiceMonitor`. To scrape the operator:
+The chart serves the metrics endpoint, but it ships no `ServiceMonitor`. To scrape the operator:
 
-1. Pass `--metrics-bind-address=:8443`. The chart takes the arguments as one list, so repeat the defaults:
-
-    ```yaml
-    # values.yaml
-    controllerManager:
-      manager:
-        args:
-          - --metrics-bind-address=:8443
-          - --leader-elect
-          - --health-probe-bind-address=:8081
-          - --enable-webhooks
-    ```
-
-1. Deploy a `ServiceMonitor` for the chart's metrics `Service`, `template-operator-v2-controller-manager-ms`, which exposes the port `https` (8443).
+1. Deploy a `ServiceMonitor` for the chart's metrics `Service`, `template-operator-v2-controller-manager-ms`, which exposes the port `https-metrics` (8443).
 1. Bind the `template-operator-v2-metrics-reader` `ClusterRole` to the `ServiceAccount` that Prometheus uses. The scraper must present a token of that account.
 
 ### TemplateInstance state series
@@ -71,7 +58,7 @@ Every reconcile publishes the instance's series, deletion passes included, and t
 
 Each rule below has a `for:`, so a single bad scrape or a routine conflict does not fire it. Choose the durations to fit your tenants.
 
-Each rule groups by the identity labels of the instance and drops the target labels, such as `pod` and `instance`, that change when the operator restarts. After a restart, an instance has no series until its first reconcile; the `or` branch of each rule bridges that gap with the lowest value of the past 10 minutes. Keep that window longer than the restart gap. For the length of the window, an alert for a deleted instance can stay up.
+Each rule groups by the identity labels of the instance and drops the target labels, such as `pod` and `instance`, that change when the operator restarts. After a restart, an instance has no series until its first reconcile; the `or` branch of each rule bridges that gap with the last sample of the past 10 minutes. Keep that window longer than the restart gap. For the length of the window, an alert for a deleted instance can stay up.
 
 ```yaml
 - alert: TemplateInstanceNotReady

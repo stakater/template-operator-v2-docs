@@ -116,7 +116,7 @@ The policy is also separate from [`objectFieldRef.namespaceSelector`](./paramete
 
 ## RBAC required
 
-The operator's service account needs `get` on `Namespace` to read consumer-namespace labels for selector mode. This is pre-granted by the chart.
+The operator's service account needs `get`, `list`, and `watch` on `Namespace` to read consumer-namespace labels for selector mode. This is pre-granted by the chart.
 
 ## See also
 

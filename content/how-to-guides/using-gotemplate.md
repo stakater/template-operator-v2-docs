@@ -72,7 +72,7 @@ spec:
     data:
       uppercased: {{ .parameters.name | upper | quote }}
       generated: {{ now | date "2006-01-02" }}
-      hash: {{ .parameters.name | sha256sum | trunc 8 }}
+      hash: {{ .parameters.name | sha256sum | trunc 8 | quote }}
 ```
 
 ## Iterating over list-valued parameters

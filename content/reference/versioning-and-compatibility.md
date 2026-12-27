@@ -8,7 +8,7 @@ The custom resources are served at **`templates.v2.stakater.com/v2alpha1`**. An 
 
 ## Kubernetes version
 
-The operator needs **Kubernetes 1.28 or newer**. Its admission webhook limits itself to operator-managed objects with a `matchConditions` filter, and Kubernetes serves that field by default from 1.28. Do not install on an older API server: it drops the filter, and the webhook then intercepts every write in the cluster. Match this in CI — test on the Kubernetes version that you run in production.
+The operator needs **Kubernetes 1.28 or newer**. Its admission webhook limits itself to operator-managed objects with a `matchConditions` filter, and Kubernetes serves that field by default from 1.28. Do not install on an older API server: it drops the filter, and the webhook then intercepts every UPDATE and DELETE in the cluster. Match this in CI — test on the Kubernetes version that you run in production.
 
 ## Pin the operator version
 

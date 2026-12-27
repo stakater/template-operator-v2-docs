@@ -61,7 +61,7 @@ Each entry follows the standard Kubernetes condition shape: `Type`, `Status` (`T
 | `SourceAccessible` | `False` | `RepositoryUnreachable` | Helm chart could not be pulled from the configured repository. |
 | `DryRunRendered` | `True` | `RenderSucceeded` | Template rendered to valid YAML with dummy parameters. |
 | `DryRunRendered` | `False` | `RenderFailed` | Rendering or YAML validation failed during the dry run, or the render carries an invalid [deletion policy](./lifecycle.md#deletion-policy). |
-| `DryRunRendered` | `False` | `DryRunSkipped` | The `Template` has at least one dynamic parameter, so a dry run with dummy values would not be representative. End-to-end validation happens when the first `TemplateInstance` references it. |
+| `DryRunRendered` | `False` | `DryRunSkipped` | A `gotemplate` `Template` has at least one parameter with no literal default, so a dry run with dummy values would not be representative. End-to-end validation happens when the first `TemplateInstance` references it. |
 | `EnforcementActive` | `True` | `WebhookActive` | (`sync.mode: strict` only.) The sync-enforcement webhook is in place. |
 | `EnforcementActive` | `False` | `WebhookInactive` | (`sync.mode: strict` only.) The webhook is not in place, so `strict` protects no more than `revert`. |
 | `EnforcementActive` | `Unknown` | `WebhookStateUnknown` | (`sync.mode: strict` only.) The operator could not check the webhook configuration. |

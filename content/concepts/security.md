@@ -31,7 +31,7 @@ The operator relies on two finalizers to enforce its lifecycle guarantees (see [
 - Delete a `Template` while `TemplateInstance`s still reference it. Those instances then enter `TemplateResolved=False, Reason=TemplateNotFound` until they are deleted or pointed elsewhere.
 - Delete a `TemplateInstance` without triggering rendered-resource cleanup. The rendered resources stay in the cluster, no longer managed, and still carry the operator's labels and annotation.
 
-The drift webhook handles these unreachable-by-design states by **allowing** the affected request rather than locking it: see [Sync webhook edge cases](./sync.md#webhook-edge-cases-strict-mode). The reasoning is that the resource is already in an inconsistent state with no normal recovery path; denying would lock it permanently.
+The drift webhook handles these states by **allowing** the affected request rather than locking it: see [Sync webhook edge cases](./sync.md#webhook-edge-cases-strict-mode). The reasoning is that the resource is already in an inconsistent state with no normal recovery path; denying would lock it permanently. A `templateRef` that names a missing `Template` has the same effect, so treat `update` on `TemplateInstance` as the permission that controls `strict` protection.
 
 Manually removing the operator's finalizers is unsupported and should be reserved for incident recovery.
 
@@ -81,7 +81,7 @@ spec:
     - name: is-operator
       expression: 'request.userInfo.username == "system:serviceaccount:<operator-namespace>:<operator-serviceaccount>"'
     - name: is-rendered-object
-      expression: '(object != null && "templates.v2.stakater.com/instance-namespace" in object.metadata.?labels.orValue({})) || (oldObject != null && "templates.v2.stakater.com/instance-namespace" in oldObject.metadata.?labels.orValue({}))'
+      expression: '"templates.v2.stakater.com/instance-namespace" in (request.operation == "DELETE" ? oldObject : object).metadata.?labels.orValue({})'
   validations:
     - expression: 'variables.owner in ["<trusted-namespaces>"] || (has(variables.obj.metadata.namespace) && variables.obj.metadata.namespace == variables.owner)'
       messageExpression: '"template-operator-v2: a TemplateInstance in namespace " + variables.owner + " may only write objects in its own namespace"'

@@ -21,7 +21,7 @@ helm install template-operator-v2 \
 ```
 
 !!! note
-    `template-operator-system` is the recommended namespace; the chart's manifests reference it by default.
+    `template-operator-system` is the recommended namespace. The chart installs into the namespace that you pass with `--namespace`.
 
 Wait for the controller to come up:
 
@@ -128,7 +128,7 @@ The values you are most likely to set:
 | `certManager.enabled` | `true` | Issue the webhook certificate through cert-manager. Disable on clusters without it, and supply the certificate another way. |
 | `webhook.certSecretName` | `template-operator-v2-webhook-server-cert` | The `Secret` that holds the webhook certificate. |
 | `webhookConfig.annotations`, `webhookService.annotations` | `{}` | Annotations for the `ValidatingWebhookConfiguration` and the webhook `Service`, for example for the OpenShift service-ca operator. |
-| `controllerManager.manager.args` | leader election, probes, webhooks | The operator's [command-line flags](../architecture/architecture.md#command-line-flags). The list replaces the default, so repeat the flags you keep. |
+| `controllerManager.manager.args` | leader election, probes, metrics, webhooks | The operator's [command-line flags](../architecture/architecture.md#command-line-flags). The list replaces the default, so repeat the flags you keep. |
 | `controllerManager.manager.resources` | 10m / 64Mi requests, 500m / 128Mi limits | Resources of the operator container. |
 | `controllerManager.manager.image.repository`, `.tag` | the released image | The operator image. |
 | `controllerManager.replicas` | `1` | Number of pods. Leader election keeps one of them active. |
@@ -143,7 +143,7 @@ List every value of a chart version with:
 helm show values oci://ghcr.io/stakater/public/charts/template-operator-v2 --version <x.y.z>
 ```
 
-The metrics endpoint is off by default; see [Logs and metrics](../architecture/logs-metrics.md#scraping).
+The chart serves the metrics endpoint on `:8443`; to scrape it, see [Logs and metrics](../architecture/logs-metrics.md#scraping).
 
 ## Verifying the install
 
@@ -163,8 +163,8 @@ templateinstances.templates.v2.stakater.com
 The chart ships its CRDs in the `crds/` directory. Helm installs such CRDs once and does **not** change them on `helm upgrade`. A new operator on old CRDs loses the fields the old schema does not know. Apply the CRDs of the new version first, then upgrade the chart:
 
 ```bash
-helm show crds oci://ghcr.io/stakater/public/charts/template-operator-v2 --version <x.y.z> \
-  | kubectl apply --server-side --force-conflicts -f -
+helm pull oci://ghcr.io/stakater/public/charts/template-operator-v2 --version <x.y.z> --untar
+kubectl apply --server-side --force-conflicts -f template-operator-v2/crds/
 
 helm upgrade template-operator-v2 \
   oci://ghcr.io/stakater/public/charts/template-operator-v2 \

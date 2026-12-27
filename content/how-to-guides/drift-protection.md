@@ -31,6 +31,11 @@ spec:
                   kind: tenant
   sync:
     mode: strict
+  targetNamespaces:
+    explicit:
+      allow:
+        literal:
+          - team-a
 ```
 
 An attempt by a consumer to `kubectl edit` the rendered `NetworkPolicy` is rejected by the admission webhook with a message that points back at the owning `TemplateInstance`. The operator's own reconciles pass through unhindered.
@@ -51,7 +56,7 @@ kubectl -n provider get template tenant-network-policy \
 
 ## Scenario 2: keep a Deployment in sync but let HPA scale it (revert + ignoreFields)
 
-Bill publishes a `Deployment` and wants the rendered shape preserved on every reconcile, but Anna runs a `HorizontalPodAutoscaler` against it. Strict mode would block HPA's updates to `spec.replicas`. Revert mode plus `ignoreFields` is the right tool.
+Bill publishes a `Deployment` and wants the rendered shape preserved on every reconcile, but Anna runs a `HorizontalPodAutoscaler` against it. Without `ignoreFields`, the operator would revert the replica count that the HPA sets. Revert mode plus `ignoreFields` is the right tool.
 
 ```yaml
 spec:
@@ -74,13 +79,13 @@ If someone deletes the `Deployment` by hand, the operator creates it again on th
 
 ## Scenario 3: bootstrap a resource that another controller will own (off)
 
-Bill publishes a `Certificate` for cert-manager to rotate. After cert-manager picks it up, it rewrites the associated `Secret`'s `data` field on rotation. The default `sync.mode: off` is what Bill wants:
+Bill publishes a `Secret` with an initial credential, and a rotation controller rewrites its `data` later. The default `sync.mode: off` is what Bill wants:
 
 ```yaml
 spec:
   gotemplate: |
-    apiVersion: cert-manager.io/v1
-    kind: Certificate
+    apiVersion: v1
+    kind: Secret
     ...
   # sync omitted -> mode defaults to off
 ```

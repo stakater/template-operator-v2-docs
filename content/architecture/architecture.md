@@ -7,7 +7,7 @@ Template Operator v2 ships as a single controller-manager Deployment. The same p
 | Name | Type | Description |
 |------|------|-------------|
 | `controller-manager` | Deployment | One pod (default replicas: 1) that runs both reconcilers, the Helm renderer pool, the dynamic-informer registry, the admission webhook server, and the metrics server. Leader election is enabled via `--leader-elect`. |
-| `Template` reconciler | Goroutine | Validates `Template` CRs: checks parameter defaults against their types, parses the Go template, dry-run renders it (when all parameters have literal defaults), and for Helm templates pulls the chart from the configured repository. For `strict` templates it also reports whether the admission webhook is in place. |
+| `Template` reconciler | Goroutine | Validates `Template` CRs: checks parameter defaults against their types, parses the Go template, dry-run renders it (when all parameters have literal defaults), and for Helm templates pulls the chart from the configured repository. For a `strict` `Template` that uses `gotemplate`, it also reports whether the admission webhook is in place. |
 | `TemplateInstance` reconciler | Goroutine | Resolves parameters, renders the template, applies rendered resources via server-side apply, tracks them in `status.renderedResources`, cleans up resources that are no longer rendered, and resolves outputs. |
 | Helm renderer pool | In-process | Two `ChartRenderer` implementations (one for Helm v3 SDK, one for Helm v4 SDK) selected by `Template.spec.helm.version`. |
 | Dynamic informer registry | In-process | Starts and stops watches at runtime, for kinds that are only known from the CRs. Re-enqueues the `TemplateInstance` when a watched object changes. Resync period: 30 seconds. |
@@ -59,7 +59,7 @@ See [Lifecycle](../concepts/lifecycle.md) and [Sync](../concepts/sync.md) for th
 | `--leader-elect` | `false` | Enable leader election. The chart passes it. |
 | `--enable-webhooks` | `false` | Serve the admission webhook that enforces `sync.mode: strict`. The chart passes it. |
 | `--health-probe-bind-address` | `:8081` | Address of the liveness and readiness probes. |
-| `--metrics-bind-address` | `0` | Address of the metrics endpoint. `0` turns the endpoint off. Use `:8443` for `HTTPS` or `:8080` for `HTTP`. |
+| `--metrics-bind-address` | `0` | Address of the metrics endpoint. `0` turns the endpoint off. Use `:8443` for `HTTPS` or `:8080` for `HTTP`. The chart passes `:8443`. |
 | `--metrics-secure` | `true` | Serve metrics over `HTTPS` with authentication and authorization. |
 | `--webhook-cert-path`, `--webhook-cert-name`, `--webhook-cert-key` | empty, `tls.crt`, `tls.key` | Location of the webhook certificate. When the path is empty, the default directory of the webhook server is used, where the chart mounts the certificate `Secret`. |
 | `--metrics-cert-path`, `--metrics-cert-name`, `--metrics-cert-key` | empty, `tls.crt`, `tls.key` | Location of a certificate for the metrics endpoint. Without one, the endpoint uses a self-signed certificate. |
@@ -73,7 +73,7 @@ With `--enable-webhooks`, the operator must know its own service account, becaus
 |----------|---------|---------|
 | `/healthz` | `:8081` | Liveness, controller-runtime `healthz.Ping`. |
 | `/readyz` | `:8081` | Readiness, controller-runtime `healthz.Ping`. |
-| `/metrics` | `:8443` `HTTPS` (default-disabled binding `0`) | Controller-runtime metrics and the `TemplateInstance` series. Authn/authz via `WithAuthenticationAndAuthorization` filter when `--metrics-secure=true`. See [Logs and metrics](./logs-metrics.md). |
+| `/metrics` | `:8443` `HTTPS` (the chart's setting; off without `--metrics-bind-address`) | Controller-runtime metrics and the `TemplateInstance` series. Authn/authz via `WithAuthenticationAndAuthorization` filter when `--metrics-secure=true`. See [Logs and metrics](./logs-metrics.md). |
 
 `HTTP/2` is disabled by default for both metrics and webhook servers (see [GHSA-qppj-fm5r-hxr3](https://github.com/advisories/GHSA-qppj-fm5r-hxr3) and [GHSA-4374-p667-p6c8](https://github.com/advisories/GHSA-4374-p667-p6c8)).
 

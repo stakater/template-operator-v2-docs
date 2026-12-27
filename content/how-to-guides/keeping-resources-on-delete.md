@@ -78,7 +78,7 @@ spec:
     metadata:
       name: my-config
       annotations:
-        templates.v2.stakater.com/deletion-policy: {{ .parameters.deletionPolicy }}
+        templates.v2.stakater.com/deletion-policy: {{ .parameters.deletionPolicy | quote }}
     data:
       k: v
 ```
@@ -122,7 +122,7 @@ status:
       reason: InvalidDeletionPolicy
 ```
 
-Resources from an earlier successful render stay as they were. Correct the value; the operator tries again every 30 seconds. When every parameter of the `Template` has a literal default, the `Template` itself already reports the mistake, with `DryRunRendered=False`.
+Resources from an earlier successful render stay as they were. Correct the value; the operator tries again every 30 seconds. When a `gotemplate` `Template` has a literal default for every parameter, the `Template` itself already reports the mistake, with `DryRunRendered=False`.
 
 ## Things to know
 

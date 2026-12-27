@@ -12,7 +12,7 @@ Under the default `sync.mode: off`, the instance is frozen after its first clean
 
 ## Scenario 2: a bad Template update is rejected without losing resources
 
-If Bill ships a `Template` update whose new render is invalid (broken manifest, unknown CRD, schema error), the operator detects the problem before applying anything. The previously-rendered resources stay in place untouched, and the `TemplateInstance` reports `Phase=Failed` with a condition explaining the issue.
+If Bill ships a `Template` update whose new render is invalid (unknown CRD, schema error), the operator detects the problem before applying anything. The previously-rendered resources stay in place untouched, and the `TemplateInstance` reports `Phase=Failed` with a condition explaining the issue.
 
 ```yaml
 status:
@@ -40,16 +40,16 @@ status:
   renderedResources:
     - apiVersion: v1
       kind: ConfigMap
+      name: current-config
+      namespace: team-a
+    - apiVersion: v1
+      kind: ConfigMap
       name: leftover-config
       namespace: team-a
       status: Failed
-    - apiVersion: v1
-      kind: ConfigMap
-      name: current-config
-      namespace: team-a
 ```
 
-The operator retries deletion on the next reconcile. Anna investigates the obstacle that is blocking the delete (a rejecting webhook from another operator, or a finalizer set by another controller). Once the obstacle is removed, the orphan is cleaned up automatically.
+The operator retries deletion on the next reconcile. Anna investigates the obstacle that is blocking the delete (a rejecting webhook from another operator, or a missing `delete` permission for the operator). Once the obstacle is removed, the orphan is cleaned up automatically.
 
 ## Scenario 4: deleting a TemplateInstance
 

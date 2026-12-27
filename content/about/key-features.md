@@ -122,4 +122,4 @@ The `Template` controller dry-run renders new and updated templates as soon as t
 - `SourceAccessible`, for Helm: chart could be pulled.
 - `DryRunRendered`, render produces valid YAML.
 
-Dry-run is skipped when any parameter has no literal default value (since the runtime type cannot be guessed safely).
+For a `gotemplate` `Template`, dry-run is skipped when any parameter has no literal default value (since the runtime type cannot be guessed safely).

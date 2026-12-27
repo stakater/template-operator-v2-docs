@@ -2,6 +2,8 @@
 
 Examples of declaring parameters on a `Template` and overriding them from a `TemplateInstance`. For the resolution model, validation rules, namespace scoping, JSONPath syntax, watch semantics, and RBAC, see [Parameters](../concepts/parameters.md).
 
+Each scenario stands alone. To try one after another on a cluster, delete the `TemplateInstance` first: under the default `sync.mode: off`, an instance does not apply a later change.
+
 ## Scenario 1: literal defaults overridden by the instance
 
 Bill publishes a `Template` with literal defaults so simple consumers can use it without supplying anything.

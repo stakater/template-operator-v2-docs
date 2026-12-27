@@ -10,7 +10,7 @@ Before installing, make sure you have:
 - Cluster-admin permissions. Installation creates a `Namespace`, two `CustomResourceDefinitions`, `ClusterRole` / `ClusterRoleBinding` objects, a `ValidatingWebhookConfiguration`, and a `Deployment`.
 - `kubectl` (or `oc` for OpenShift).
 - `helm` v3.x.
-- [cert-manager](https://cert-manager.io/docs/installation/) on the cluster. The operator always runs its admission webhook, and the chart issues the webhook's TLS certificate through cert-manager. On OpenShift, the service-ca operator can issue it instead; see [Install on OpenShift](./openshift.md#without-cert-manager).
+- [cert-manager](https://cert-manager.io/docs/installation/) on the cluster. The chart starts the operator's admission webhook and issues the webhook's TLS certificate through cert-manager. On OpenShift, the service-ca operator can issue it instead; see [Install on OpenShift](./openshift.md#without-cert-manager).
 
 ## Custom resources installed
 
@@ -21,7 +21,7 @@ Installation registers two CRDs in the API group `templates.v2.stakater.com`, ve
 
 ## Default namespace
 
-The operator is intended to run in `template-operator-system`. The Helm chart creates this namespace if it doesn't exist.
+The operator is intended to run in `template-operator-system`. The install command creates this namespace with `--create-namespace`.
 
 ## What the operator may do after installation
 

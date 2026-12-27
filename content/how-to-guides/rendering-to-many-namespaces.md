@@ -73,7 +73,7 @@ Because the selector guarantees the `team` label, the template can read it witho
 ```bash
 kubectl label namespace team-a team=a
 kubectl label namespace team-b team=b
-kubectl get configmap -A --field-selector metadata.name=cluster-info   # one per labelled namespace
+kubectl get configmap -A -l templates.v2.stakater.com/instance=cluster-info   # one per labelled namespace
 
 kubectl create namespace team-c && kubectl label namespace team-c team=c
 kubectl get configmap cluster-info -n team-c # appears without touching the TemplateInstance

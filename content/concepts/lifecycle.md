@@ -98,7 +98,7 @@ When a `Template`'s render output shrinks or its resource names change, resource
 1. Applies the new resources. If an apply fails, nothing is cleaned up in that pass, and `status.renderedResources` keeps both the earlier resources and the ones that were applied.
 1. After a fully successful apply, discovers the resources it owns via the `instance-uid` label (one list per entry in `status.trackedResources`), adds the previous `status.renderedResources`, computes the difference against the new render, and disposes of the orphans.
 
-An orphan is deleted, unless its [deletion policy](#deletion-policy) says to keep it. A disposal that fails is retained in `status.renderedResources` with `status: Failed`, the instance reports `Ready=False, Reason=DisposalFailed`, and the operator retries every 30 seconds. See [Orphan resource handling](../how-to-guides/orphan-resource-handling.md) for the full failure-mode catalog.
+An orphan is deleted, unless its [deletion policy](#deletion-policy) says to keep it. A disposal that fails keeps its entry in `status.renderedResources`, marked `status: Failed`; the instance reports `Ready=False, Reason=DisposalFailed`, and the operator retries every 30 seconds. See [Orphan resource handling](../how-to-guides/orphan-resource-handling.md) for the full failure-mode catalog.
 
 A frozen `sync.mode: off` instance does no full reconcile, so it cleans up nothing until the mode changes.
 
@@ -125,11 +125,11 @@ Helm's own annotation, `helm.sh/resource-policy: keep`, is honoured as an alias 
 
 An `Orphan` resource stays fully managed — labelled, updated, drift-checked — right up until the operator lets go. At that point the operator removes every trace of itself in one update: the `instance-ref` and `deletion-policy` annotations and the four ownership labels. What remains is an ordinary object. It can be deleted with a plain `kubectl delete`, also under `sync.mode: strict`.
 
-- **Reversible.** Remove the annotation from the template, and the resource is deleted again at the next disposal.
+- **Reversible.** Remove the annotation from the template, and the resource is deleted again at the next disposal. An instance that is frozen under `sync.mode: off` does not apply the template change, so remove the annotation from the live object instead.
 - **Re-adopted on return.** Render the same object again and the operator resumes managing it, also after the `TemplateInstance` is deleted and created again.
 - **Not immortal.** `Orphan` means the operator will not delete the resource. It does not stop namespace deletion, CRD removal, owner-reference garbage collection, or a user's own `kubectl delete`.
 
-The operator reads the policy from the **live** object at the moment it disposes of it. If that value is not readable — usually a hand edit — the operator neither deletes nor releases the resource. The instance reports `DisposalFailed` (or `DeletionBlocked` when the instance itself is being deleted), naming the object and the value. Correct the annotation and the retry proceeds.
+The operator reads the policy from the **live** object at the moment it disposes of it. If that value is not readable — usually a hand edit — the operator neither deletes nor releases the resource. The instance reports `DisposalFailed` (or `DeletionBlocked` when the instance itself is being deleted), naming the object. Correct the annotation and the retry proceeds.
 
 See [Keeping resources when a TemplateInstance is deleted](../how-to-guides/keeping-resources-on-delete.md) for examples.
 

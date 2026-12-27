@@ -42,7 +42,7 @@ The operator records no Kubernetes `Event`s; the conditions and the controller l
 
 ### `Valid=False, Reason=ValidationFailed`
 
-**Cause**: `spec.gotemplate` or `spec.helm.valuesTemplate` failed to parse or render, the rendered Helm output is not valid YAML, or two entries in `spec.outputs` use the same field name. The `Message` quotes the error.
+**Cause**: `spec.gotemplate` failed to parse, `spec.helm.valuesTemplate` failed to parse or render, the rendered Helm output is not valid YAML, or two entries in `spec.outputs` use the same field name. The `Message` quotes the error.
 
 **Resolution**: correct the named field. Output field names must be unique across all outputs of the `Template`.
 
@@ -79,7 +79,7 @@ The reconcile retries every 60 seconds, so transient registry outages self-heal.
 
 ### `EnforcementActive=False, Reason=WebhookInactive`
 
-**Cause**: the `Template` uses `sync.mode: strict`, but the admission webhook is not in place: the operator runs without `--enable-webhooks`, or no `ValidatingWebhookConfiguration` carries the `sync-enforcement.templates.v2.stakater.com` webhook. Edits to rendered resources are not rejected; they are only reverted, as under `revert`.
+**Cause**: the `Template` uses `gotemplate` with `sync.mode: strict`, but the admission webhook is not in place: the operator runs without `--enable-webhooks`, or no `ValidatingWebhookConfiguration` carries the `sync-enforcement.templates.v2.stakater.com` webhook. Edits to rendered resources are not rejected; they are only reverted, as under `revert`.
 
 **Resolution**: install the operator from the published chart, which enables the webhook. Then annotate the `Template` to evaluate the condition again. `Reason=WebhookStateUnknown` means the operator could not list the webhook configurations; check its RBAC.
 
@@ -151,7 +151,7 @@ kubectl get templateinstances -A \
 
 ### `ParametersValid=False, Reason=InvalidParameter`
 
-**Cause**: a parameter failed type validation, a `required: true` parameter was not overridden, or the `TemplateInstance` referenced a parameter name that isn't declared on the `Template`. A malformed `namespaceSelector` or `labelSelector`, and a `namespaceSelector` on a cluster-scoped kind, are reported with this reason too. The `Message` identifies the offending parameter.
+**Cause**: a parameter failed type validation, a `required: true` parameter was not overridden, or the `TemplateInstance` referenced a parameter name that isn't declared on the `Template`. A malformed `namespaceSelector` or `labelSelector`, and a `namespaceSelector` on a cluster-scoped kind, are reported with this reason too. The `Message` identifies the offending parameter; for an undeclared name it reads `parameter not defined in template`.
 
 **Resolution**: supply a value that matches the parameter's declared `type`, override every `required: true` parameter, and only reference declared parameter names. A literal `value` is a string and cannot satisfy `type: array` or `type: object`.
 
@@ -203,7 +203,7 @@ kubectl get templateinstances -A \
 
 **Cause**: the validating webhook rejects UPDATE/DELETE on managed resources except for the operator itself and for fields listed in `sync.ignoreFields`.
 
-**Resolution**: add the field path to `sync.ignoreFields` on the `Template`. The next reconcile updates the webhook's view.
+**Resolution**: add the field path to `sync.ignoreFields` on the `Template`. The change takes effect at once.
 
 ### `Synced` condition is missing
 
@@ -231,7 +231,7 @@ kubectl get templateinstances -A \
 
 ### External edits keep being reverted in `revert` mode
 
-This is the intended behavior. The operator re-applies the rendered output on every reconcile.
+This is the intended behavior. The operator reverts each change to a field that the template sets.
 
 **Resolution**: if a field should be edited freely, add it to `sync.ignoreFields`.
 

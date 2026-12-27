@@ -29,7 +29,7 @@ A `TemplateInstance` can also name a `ServiceAccount` in its own namespace with 
 
 ## 5. Standard Kubernetes status reporting
 
-Every CR follows Kubernetes status conventions: a `phase`, an `observedGeneration`, and a list of `conditions` with `Reason` and `Message`. There is no operator-specific status format to learn, `kubectl describe`, `kubectl wait --for=condition=Ready`, and tools like ArgoCD integrate naturally.
+Every CR follows Kubernetes status conventions: a `phase`, an `observedGeneration`, and a list of `conditions` with `Reason` and `Message`. There is no operator-specific status format to learn, `kubectl describe`, `kubectl wait --for=condition=Ready` on a `TemplateInstance`, and tools like ArgoCD integrate naturally.
 
 ## 6. Rendered-resource lifecycle is tracked
 
