@@ -135,7 +135,7 @@ The render fails when the template reads a value that does not exist. Every decl
 
 Sprig's `hasKey` and `dig` do not work on `.instance.labels`; use `index`. See [missing keys are an error](../concepts/gotemplate.md#missing-keys-are-an-error).
 
-## Booleans
+## `bool` parameters
 
 A value that an instance supplies is a string, and a non-empty string is always true in a Go template, the text `"false"` included. Compare the text:
 

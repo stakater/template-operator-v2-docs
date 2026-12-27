@@ -79,4 +79,4 @@ With `--enable-webhooks`, the operator must know its own service account, becaus
 
 ## Container image
 
-The image is built on the Red Hat Universal Base Image 9 (`ubi-micro`). It runs as the non-root user `65532`, and the chart applies a restricted security context: no privilege escalation, all capabilities dropped, and the `RuntimeDefault` seccomp profile. Helm keeps its cache in an `emptyDir` volume.
+The image is built on the Red Hat Universal Base Image 9 (`ubi-micro`). It runs as the non-root user `65532`, and the chart applies a restricted security context: no privilege escalation, all capabilities dropped, and `seccompProfile` set to `RuntimeDefault`. Helm keeps its cache in an `emptyDir` volume.
