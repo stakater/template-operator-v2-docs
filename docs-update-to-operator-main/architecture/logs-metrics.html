@@ -3668,26 +3668,12 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 </ul>
 <p>The operator does not record Kubernetes <code>Event</code>s. Read the conditions on the CR, or these logs.</p>
 <h2 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">#</a></h2>
-<p>The metrics server is the standard controller-runtime metrics endpoint, exposed on <code>:8443</code> (<code>HTTPS</code>) or <code>:8080</code> (<code>HTTP</code>). It is disabled by default (<code>--metrics-bind-address=0</code>); enable it with <code>--metrics-bind-address=:8443</code>. When secure, requests are filtered by <code>WithAuthenticationAndAuthorization</code>, so callers need a <code>ClusterRole</code> granting access to the metrics endpoint (the chart provides <code>template-operator-v2-metrics-reader</code>).</p>
+<p>The metrics server is the standard controller-runtime metrics endpoint, exposed on <code>:8443</code> (<code>HTTPS</code>) or <code>:8080</code> (<code>HTTP</code>). The chart serves it on <code>:8443</code>. When secure, requests are filtered by <code>WithAuthenticationAndAuthorization</code>, so callers need a <code>ClusterRole</code> granting access to the metrics endpoint (the chart provides <code>template-operator-v2-metrics-reader</code>).</p>
 <p>The endpoint serves the controller-runtime defaults: <code>controller_runtime_reconcile_total</code>, <code>controller_runtime_reconcile_errors_total</code>, <code>controller_runtime_reconcile_time_seconds</code>, the work queue and client families, plus standard Go runtime metrics. On top of these, the operator publishes the state of every <code>TemplateInstance</code>.</p>
 <h3 id="scraping">Scraping<a class="headerlink" href="#scraping" title="Permanent link">#</a></h3>
-<p>The chart does not turn the metrics endpoint on, and it ships no <code>ServiceMonitor</code>. To scrape the operator:</p>
+<p>The chart serves the metrics endpoint, but it ships no <code>ServiceMonitor</code>. To scrape the operator:</p>
 <ol>
-<li>
-<p>Pass <code>--metrics-bind-address=:8443</code>. The chart takes the arguments as one list, so repeat the defaults:</p>
-<div class="highlight"><pre><span></span><code><span class="c1"># values.yaml</span>
-<span class="nt">controllerManager</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">manager</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">args</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">--metrics-bind-address=:8443</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">--leader-elect</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">--health-probe-bind-address=:8081</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">--enable-webhooks</span>
-</code></pre></div>
-</li>
-<li>
-<p>Deploy a <code>ServiceMonitor</code> for the chart's metrics <code>Service</code>, <code>template-operator-v2-controller-manager-ms</code>, which exposes the port <code>https</code> (8443).</p>
-</li>
+<li>Deploy a <code>ServiceMonitor</code> for the chart's metrics <code>Service</code>, <code>template-operator-v2-controller-manager-ms</code>, which exposes the port <code>https-metrics</code> (8443).</li>
 <li>Bind the <code>template-operator-v2-metrics-reader</code> <code>ClusterRole</code> to the <code>ServiceAccount</code> that Prometheus uses. The scraper must present a token of that account.</li>
 </ol>
 <h3 id="templateinstance-state-series">TemplateInstance state series<a class="headerlink" href="#templateinstance-state-series" title="Permanent link">#</a></h3>
@@ -3737,7 +3723,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <p>Every reconcile publishes the instance's series, deletion passes included, and the reconcile that finds the instance gone drops them. An instance that is stuck in deletion keeps its series, with <code>ready</code> 0 and reason <code>DeletionBlocked</code>.</p>
 <h3 id="alerting">Alerting<a class="headerlink" href="#alerting" title="Permanent link">#</a></h3>
 <p>Each rule below has a <code>for:</code>, so a single bad scrape or a routine conflict does not fire it. Choose the durations to fit your tenants.</p>
-<p>Each rule groups by the identity labels of the instance and drops the target labels, such as <code>pod</code> and <code>instance</code>, that change when the operator restarts. After a restart, an instance has no series until its first reconcile; the <code>or</code> branch of each rule bridges that gap with the lowest value of the past 10 minutes. Keep that window longer than the restart gap. For the length of the window, an alert for a deleted instance can stay up.</p>
+<p>Each rule groups by the identity labels of the instance and drops the target labels, such as <code>pod</code> and <code>instance</code>, that change when the operator restarts. After a restart, an instance has no series until its first reconcile; the <code>or</code> branch of each rule bridges that gap with the last sample of the past 10 minutes. Keep that window longer than the restart gap. For the length of the window, an alert for a deleted instance can stay up.</p>
 <div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">alert</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">TemplateInstanceNotReady</span>
 <span class="w">  </span><span class="nt">expr</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
 <span class="w">    </span><span class="no">(</span>

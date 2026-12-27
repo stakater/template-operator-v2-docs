@@ -3678,13 +3678,12 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 
 
 <h1 id="composing-templateinstances">Composing TemplateInstances<a class="headerlink" href="#composing-templateinstances" title="Permanent link">#</a></h1>
-<p>A <code>Template</code> can render <strong><code>TemplateInstance</code>s</strong> — a parent that fans out to one child instance per item, where each child renders the real resources. This is the pattern platform integrations are built on: it gives every item its own status, isolates failures, and keeps the watch count flat. A parent of this kind is often called a <strong>factory</strong>, and it does the job of the v1 <code>ClusterTemplateInstance</code>.</p>
+<p>A <code>Template</code> can render <strong><code>TemplateInstance</code>s</strong> — a parent that fans out to one child instance per item, where each child renders the real resources. This is the pattern platform integrations are built on: it gives every item its own status and isolates failures. A parent of this kind is often called a <strong>factory</strong>, and it does the job of the v1 <code>ClusterTemplateInstance</code>.</p>
 <h2 id="when-to-reach-for-it">When to reach for it<a class="headerlink" href="#when-to-reach-for-it" title="Permanent link">#</a></h2>
 <p><a href="rendering-to-many-namespaces.html">Rendering to many namespaces</a> emits the target resources directly from one instance. Prefer <strong>composition</strong> instead when you want, per item:</p>
 <ul>
 <li><strong>its own status</strong> — each child <code>TemplateInstance</code> reports its own conditions, so you can see which item failed;</li>
-<li><strong>failure isolation</strong> — a malformed render for one item fails only that child, not the whole fan-out;</li>
-<li><strong>a bounded, shared watch</strong> — the parent holds one cluster-wide watch regardless of how many children it emits.</li>
+<li><strong>failure isolation</strong> — a malformed render for one item fails only that child, not the whole fan-out.</li>
 </ul>
 <h2 id="the-two-templates">The two Templates<a class="headerlink" href="#the-two-templates" title="Permanent link">#</a></h2>
 <p>The <strong>child</strong> renders the actual resource for one item, from parameters:</p>

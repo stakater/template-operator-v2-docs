@@ -3745,6 +3745,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 
 <h1 id="parameters-and-overrides">Parameters and Overrides<a class="headerlink" href="#parameters-and-overrides" title="Permanent link">#</a></h1>
 <p>Examples of declaring parameters on a <code>Template</code> and overriding them from a <code>TemplateInstance</code>. For the resolution model, validation rules, namespace scoping, JSONPath syntax, watch semantics, and RBAC, see <a href="../concepts/parameters.html">Parameters</a>.</p>
+<p>Each scenario stands alone. To try one after another on a cluster, delete the <code>TemplateInstance</code> first: under the default <code>sync.mode: off</code>, an instance does not apply a later change.</p>
 <h2 id="scenario-1-literal-defaults-overridden-by-the-instance">Scenario 1: literal defaults overridden by the instance<a class="headerlink" href="#scenario-1-literal-defaults-overridden-by-the-instance" title="Permanent link">#</a></h2>
 <p>Bill publishes a <code>Template</code> with literal defaults so simple consumers can use it without supplying anything.</p>
 <div class="highlight"><pre><span></span><code><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">templates.v2.stakater.com/v2alpha1</span>

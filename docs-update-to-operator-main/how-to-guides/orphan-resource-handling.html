@@ -3684,7 +3684,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <p>Bill updates the <code>Template</code> to drop the <code>ConfigMap</code>. With <code>sync.mode: revert</code> or <code>strict</code>, on the next reconcile of Anna's <code>TemplateInstance</code>, the operator applies the two surviving resources and deletes the now-orphaned <code>ConfigMap</code>. Anna does not have to do anything.</p>
 <p>Under the default <code>sync.mode: off</code>, the instance is frozen after its first clean apply, so the <code>ConfigMap</code> stays until the mode changes.</p>
 <h2 id="scenario-2-a-bad-template-update-is-rejected-without-losing-resources">Scenario 2: a bad Template update is rejected without losing resources<a class="headerlink" href="#scenario-2-a-bad-template-update-is-rejected-without-losing-resources" title="Permanent link">#</a></h2>
-<p>If Bill ships a <code>Template</code> update whose new render is invalid (broken manifest, unknown CRD, schema error), the operator detects the problem before applying anything. The previously-rendered resources stay in place untouched, and the <code>TemplateInstance</code> reports <code>Phase=Failed</code> with a condition explaining the issue.</p>
+<p>If Bill ships a <code>Template</code> update whose new render is invalid (unknown CRD, schema error), the operator detects the problem before applying anything. The previously-rendered resources stay in place untouched, and the <code>TemplateInstance</code> reports <code>Phase=Failed</code> with a condition explaining the issue.</p>
 <div class="highlight"><pre><span></span><code><span class="nt">status</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">phase</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Failed</span>
 <span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
@@ -3705,15 +3705,15 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <span class="w">  </span><span class="nt">renderedResources</span><span class="p">:</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
 <span class="w">      </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ConfigMap</span>
+<span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">current-config</span>
+<span class="w">      </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+<span class="w">      </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ConfigMap</span>
 <span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">leftover-config</span>
 <span class="w">      </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
 <span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Failed</span>
-<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
-<span class="w">      </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ConfigMap</span>
-<span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">current-config</span>
-<span class="w">      </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
 </code></pre></div>
-<p>The operator retries deletion on the next reconcile. Anna investigates the obstacle that is blocking the delete (a rejecting webhook from another operator, or a finalizer set by another controller). Once the obstacle is removed, the orphan is cleaned up automatically.</p>
+<p>The operator retries deletion on the next reconcile. Anna investigates the obstacle that is blocking the delete (a rejecting webhook from another operator, or a missing <code>delete</code> permission for the operator). Once the obstacle is removed, the orphan is cleaned up automatically.</p>
 <h2 id="scenario-4-deleting-a-templateinstance">Scenario 4: deleting a TemplateInstance<a class="headerlink" href="#scenario-4-deleting-a-templateinstance" title="Permanent link">#</a></h2>
 <p>Anna deletes her <code>TemplateInstance</code>:</p>
 <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>delete<span class="w"> </span>templateinstance<span class="w"> </span>app<span class="w"> </span>-n<span class="w"> </span>team-a

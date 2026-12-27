@@ -3740,7 +3740,6 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <li>You want one or two resources, not a full release.</li>
 <li>The template is short enough to read inline in the <code>Template</code> YAML.</li>
 <li>You don't need conditional sub-charts.</li>
-<li>You want the operator's deletion to cleanly remove every rendered resource (Helm release state isn't managed; gotemplate output is tracked one resource at a time).</li>
 </ul>
 <h2 id="syntax">Syntax<a class="headerlink" href="#syntax" title="Permanent link">#</a></h2>
 <p>The string is parsed with Go's <a href="https://pkg.go.dev/text/template"><code>text/template</code></a> plus a sandboxed subset of <a href="https://masterminds.github.io/sprig/">Sprig functions</a>. Three functions are removed for safety:</p>

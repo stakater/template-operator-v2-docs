@@ -3839,7 +3839,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <p><code>targetNamespaces</code> decides where a <code>TemplateInstance</code> may <strong>exist</strong>. It does not decide where the rendered resources go: a rendered manifest that sets <code>metadata.namespace</code> is applied to that namespace, whatever the policy says. The operator's RBAC is the limit for that; see <a href="security.html#where-rendered-resources-land">where rendered resources land</a>.</p>
 <p>The policy is also separate from <a href="parameters.html#choosing-what-a-list-reads"><code>objectFieldRef.namespaceSelector</code></a>, which selects the namespaces a parameter <strong>reads</strong> from.</p>
 <h2 id="rbac-required">RBAC required<a class="headerlink" href="#rbac-required" title="Permanent link">#</a></h2>
-<p>The operator's service account needs <code>get</code> on <code>Namespace</code> to read consumer-namespace labels for selector mode. This is pre-granted by the chart.</p>
+<p>The operator's service account needs <code>get</code>, <code>list</code>, and <code>watch</code> on <code>Namespace</code> to read consumer-namespace labels for selector mode. This is pre-granted by the chart.</p>
 <h2 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">#</a></h2>
 <ul>
 <li><a href="../how-to-guides/target-namespaces.html">Target namespaces</a> for examples.</li>

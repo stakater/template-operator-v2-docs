@@ -3751,7 +3751,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 </code></pre></div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p><code>template-operator-system</code> is the recommended namespace; the chart's manifests reference it by default.</p>
+<p><code>template-operator-system</code> is the recommended namespace. The chart installs into the namespace that you pass with <code>--namespace</code>.</p>
 </div>
 <p>Wait for the controller to come up:</p>
 <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>template-operator-system<span class="w"> </span>--watch
@@ -3891,7 +3891,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 </tr>
 <tr>
 <td><code>controllerManager.manager.args</code></td>
-<td>leader election, probes, webhooks</td>
+<td>leader election, probes, metrics, webhooks</td>
 <td>The operator's <a href="../architecture/architecture.html#command-line-flags">command-line flags</a>. The list replaces the default, so repeat the flags you keep.</td>
 </tr>
 <tr>
@@ -3934,7 +3934,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <p>List every value of a chart version with:</p>
 <div class="highlight"><pre><span></span><code>helm<span class="w"> </span>show<span class="w"> </span>values<span class="w"> </span>oci://ghcr.io/stakater/public/charts/template-operator-v2<span class="w"> </span>--version<span class="w"> </span>&lt;x.y.z&gt;
 </code></pre></div>
-<p>The metrics endpoint is off by default; see <a href="../architecture/logs-metrics.html#scraping">Logs and metrics</a>.</p>
+<p>The chart serves the metrics endpoint on <code>:8443</code>; to scrape it, see <a href="../architecture/logs-metrics.html#scraping">Logs and metrics</a>.</p>
 <h2 id="verifying-the-install">Verifying the install<a class="headerlink" href="#verifying-the-install" title="Permanent link">#</a></h2>
 <div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>get<span class="w"> </span>crds<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>templates.v2.stakater.com
 </code></pre></div>
@@ -3944,8 +3944,8 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 </code></pre></div>
 <h2 id="upgrading">Upgrading<a class="headerlink" href="#upgrading" title="Permanent link">#</a></h2>
 <p>The chart ships its CRDs in the <code>crds/</code> directory. Helm installs such CRDs once and does <strong>not</strong> change them on <code>helm upgrade</code>. A new operator on old CRDs loses the fields the old schema does not know. Apply the CRDs of the new version first, then upgrade the chart:</p>
-<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>show<span class="w"> </span>crds<span class="w"> </span>oci://ghcr.io/stakater/public/charts/template-operator-v2<span class="w"> </span>--version<span class="w"> </span>&lt;x.y.z&gt;<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>apply<span class="w"> </span>--server-side<span class="w"> </span>--force-conflicts<span class="w"> </span>-f<span class="w"> </span>-
+<div class="highlight"><pre><span></span><code>helm<span class="w"> </span>pull<span class="w"> </span>oci://ghcr.io/stakater/public/charts/template-operator-v2<span class="w"> </span>--version<span class="w"> </span>&lt;x.y.z&gt;<span class="w"> </span>--untar
+kubectl<span class="w"> </span>apply<span class="w"> </span>--server-side<span class="w"> </span>--force-conflicts<span class="w"> </span>-f<span class="w"> </span>template-operator-v2/crds/
 
 helm<span class="w"> </span>upgrade<span class="w"> </span>template-operator-v2<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>oci://ghcr.io/stakater/public/charts/template-operator-v2<span class="w"> </span><span class="se">\</span>

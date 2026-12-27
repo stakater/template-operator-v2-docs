@@ -3824,7 +3824,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <span class="w">    </span><span class="no">data:</span>
 <span class="w">      </span><span class="no">uppercased: {{ .parameters.name | upper | quote }}</span>
 <span class="w">      </span><span class="no">generated: {{ now | date "2006-01-02" }}</span>
-<span class="w">      </span><span class="no">hash: {{ .parameters.name | sha256sum | trunc 8 }}</span>
+<span class="w">      </span><span class="no">hash: {{ .parameters.name | sha256sum | trunc 8 | quote }}</span>
 </code></pre></div>
 <h2 id="iterating-over-list-valued-parameters">Iterating over list-valued parameters<a class="headerlink" href="#iterating-over-list-valued-parameters" title="Permanent link">#</a></h2>
 <p>When a parameter is resolved via <code>objectFieldRef</code> in LIST mode, the value is always a list. Iterate with <code>range</code>:</p>

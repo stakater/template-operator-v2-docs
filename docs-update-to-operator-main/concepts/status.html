@@ -3958,7 +3958,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <td><code>DryRunRendered</code></td>
 <td><code>False</code></td>
 <td><code>DryRunSkipped</code></td>
-<td>The <code>Template</code> has at least one dynamic parameter, so a dry run with dummy values would not be representative. End-to-end validation happens when the first <code>TemplateInstance</code> references it.</td>
+<td>A <code>gotemplate</code> <code>Template</code> has at least one parameter with no literal default, so a dry run with dummy values would not be representative. End-to-end validation happens when the first <code>TemplateInstance</code> references it.</td>
 </tr>
 <tr>
 <td><code>EnforcementActive</code></td>

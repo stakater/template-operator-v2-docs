@@ -3706,6 +3706,11 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <span class="w">                  </span><span class="no">kind: tenant</span>
 <span class="w">  </span><span class="nt">sync</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">strict</span>
+<span class="w">  </span><span class="nt">targetNamespaces</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">explicit</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">allow</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">literal</span><span class="p">:</span>
+<span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">team-a</span>
 </code></pre></div>
 <p>An attempt by a consumer to <code>kubectl edit</code> the rendered <code>NetworkPolicy</code> is rejected by the admission webhook with a message that points back at the owning <code>TemplateInstance</code>. The operator's own reconciles pass through unhindered.</p>
 <div class="highlight"><pre><span></span><code><span class="gp">$ </span>kubectl<span class="w"> </span>-n<span class="w"> </span>team-a<span class="w"> </span>delete<span class="w"> </span>networkpolicy<span class="w"> </span>deny-cross-tenant
@@ -3718,7 +3723,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <span class="c1"># True</span>
 </code></pre></div>
 <h2 id="scenario-2-keep-a-deployment-in-sync-but-let-hpa-scale-it-revert-ignorefields">Scenario 2: keep a Deployment in sync but let HPA scale it (revert + ignoreFields)<a class="headerlink" href="#scenario-2-keep-a-deployment-in-sync-but-let-hpa-scale-it-revert-ignorefields" title="Permanent link">#</a></h2>
-<p>Bill publishes a <code>Deployment</code> and wants the rendered shape preserved on every reconcile, but Anna runs a <code>HorizontalPodAutoscaler</code> against it. Strict mode would block HPA's updates to <code>spec.replicas</code>. Revert mode plus <code>ignoreFields</code> is the right tool.</p>
+<p>Bill publishes a <code>Deployment</code> and wants the rendered shape preserved on every reconcile, but Anna runs a <code>HorizontalPodAutoscaler</code> against it. Without <code>ignoreFields</code>, the operator would revert the replica count that the HPA sets. Revert mode plus <code>ignoreFields</code> is the right tool.</p>
 <div class="highlight"><pre><span></span><code><span class="nt">spec</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">gotemplate</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
 <span class="w">    </span><span class="no">apiVersion: apps/v1</span>
@@ -3734,11 +3739,11 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <p>Leave <code>replicas</code> out of the template as well. <code>ignoreFields</code> only stops drift detection; when the operator applies the <code>Deployment</code> for another reason, a <code>replicas</code> value in the template is written again.</p>
 <p>If someone deletes the <code>Deployment</code> by hand, the operator creates it again on the next reconcile.</p>
 <h2 id="scenario-3-bootstrap-a-resource-that-another-controller-will-own-off">Scenario 3: bootstrap a resource that another controller will own (off)<a class="headerlink" href="#scenario-3-bootstrap-a-resource-that-another-controller-will-own-off" title="Permanent link">#</a></h2>
-<p>Bill publishes a <code>Certificate</code> for cert-manager to rotate. After cert-manager picks it up, it rewrites the associated <code>Secret</code>'s <code>data</code> field on rotation. The default <code>sync.mode: off</code> is what Bill wants:</p>
+<p>Bill publishes a <code>Secret</code> with an initial credential, and a rotation controller rewrites its <code>data</code> later. The default <code>sync.mode: off</code> is what Bill wants:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">spec</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">gotemplate</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-<span class="w">    </span><span class="no">apiVersion: cert-manager.io/v1</span>
-<span class="w">    </span><span class="no">kind: Certificate</span>
+<span class="w">    </span><span class="no">apiVersion: v1</span>
+<span class="w">    </span><span class="no">kind: Secret</span>
 <span class="w">    </span><span class="no">...</span>
 <span class="w">  </span><span class="c1"># sync omitted -&gt; mode defaults to off</span>
 </code></pre></div>

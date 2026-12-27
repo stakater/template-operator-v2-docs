@@ -3675,7 +3675,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <tr>
 <td><code>Template</code> reconciler</td>
 <td>Goroutine</td>
-<td>Validates <code>Template</code> CRs: checks parameter defaults against their types, parses the Go template, dry-run renders it (when all parameters have literal defaults), and for Helm templates pulls the chart from the configured repository. For <code>strict</code> templates it also reports whether the admission webhook is in place.</td>
+<td>Validates <code>Template</code> CRs: checks parameter defaults against their types, parses the Go template, dry-run renders it (when all parameters have literal defaults), and for Helm templates pulls the chart from the configured repository. For a <code>strict</code> <code>Template</code> that uses <code>gotemplate</code>, it also reports whether the admission webhook is in place.</td>
 </tr>
 <tr>
 <td><code>TemplateInstance</code> reconciler</td>
@@ -3793,7 +3793,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <tr>
 <td><code>--metrics-bind-address</code></td>
 <td><code>0</code></td>
-<td>Address of the metrics endpoint. <code>0</code> turns the endpoint off. Use <code>:8443</code> for <code>HTTPS</code> or <code>:8080</code> for <code>HTTP</code>.</td>
+<td>Address of the metrics endpoint. <code>0</code> turns the endpoint off. Use <code>:8443</code> for <code>HTTPS</code> or <code>:8080</code> for <code>HTTP</code>. The chart passes <code>:8443</code>.</td>
 </tr>
 <tr>
 <td><code>--metrics-secure</code></td>
@@ -3840,7 +3840,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 </tr>
 <tr>
 <td><code>/metrics</code></td>
-<td><code>:8443</code> <code>HTTPS</code> (default-disabled binding <code>0</code>)</td>
+<td><code>:8443</code> <code>HTTPS</code> (the chart's setting; off without <code>--metrics-bind-address</code>)</td>
 <td>Controller-runtime metrics and the <code>TemplateInstance</code> series. Authn/authz via <code>WithAuthenticationAndAuthorization</code> filter when <code>--metrics-secure=true</code>. See <a href="logs-metrics.html">Logs and metrics</a>.</td>
 </tr>
 </tbody>
