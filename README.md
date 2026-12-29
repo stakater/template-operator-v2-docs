@@ -111,7 +111,7 @@ vale content
 make api-reference
 ```
 
-By default this checks out the operator's `main` branch. Override with:
+By default this checks out the operator's `main` branch. Each run fetches the ref again, so the reference always comes from the current commit of that ref, and the command prints the commit it used. Override with:
 
 ```bash
 make api-reference OPERATOR_REF=v0.1.0   # pin to a tag once released

@@ -101,6 +101,14 @@ spec:
 
 Each `TemplateInstance` automatically gets an ingress host derived from its own name.
 
+## Scenario 4: keep a chart resource when the instance is deleted
+
+Charts often mark a resource that must outlive the release, such as a `PersistentVolumeClaim`, with `helm.sh/resource-policy: keep`. The operator honours the annotation: when the `TemplateInstance` is deleted, the resource is released and stays in the cluster, as it would after `helm uninstall`. No change to the chart is needed. See [Keeping resources on delete](./keeping-resources-on-delete.md#scenario-3-a-helm-chart-that-already-marks-resources).
+
+## Choosing the Helm engine
+
+`spec.helm.version` selects the Helm SDK that renders the chart, `v3` (the default) or `v4`. The two can render the same chart differently, for example in the API versions they choose from the chart's capability checks, so set the field explicitly when a chart depends on one engine. See [Helm v3 vs v4](../concepts/helm.md#helm-v3-vs-v4).
+
 ## Repository URL rules
 
 - `spec.helm.chart.repository.url` must match the pattern `^(https?|oci)://`.

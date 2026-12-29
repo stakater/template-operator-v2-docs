@@ -39,13 +39,15 @@ func Render(src string, params map[string]any) (string, error) {
         return "", err
     }
     var out bytes.Buffer
-    ctx := map[string]any{"parameters": params, "instance": map[string]any{"name": "x", "namespace": "x"}}
+    ctx := map[string]any{"parameters": params, "instance": map[string]any{
+        "name": "x", "namespace": "x", "labels": map[string]string{},
+    }}
     err = t.Execute(&out, ctx)
     return out.String(), err
 }
 ```
 
-`missingkey=error` is the part a Helm-based test would miss — see [missing keys are an error](../concepts/gotemplate.md#missing-keys-are-an-error) and [this is Sprig, not Helm](../concepts/gotemplate.md#syntax).
+The context mirrors the operator's: `.instance.labels` is always present, as a map of strings, so pass the labels your template reads. `missingkey=error` is the part a Helm-based test would miss — see [missing keys are an error](../concepts/gotemplate.md#missing-keys-are-an-error) and [this is Sprig, not Helm](../concepts/gotemplate.md#syntax).
 
 Then table-drive it against the shapes your inputs really take — an object with the key present, absent, and `null`; an empty LIST; a value a consumer controls:
 
@@ -75,6 +77,16 @@ Render tests prove the *output* is right; they do not prove the `Template` or `T
 ## End-to-end: run it against the operator
 
 Finally, run on a kind cluster with the operator installed: apply the `Template` and `TemplateInstance`, wait for `Ready`, and assert on what was rendered and on the `status` ([outputs](../concepts/outputs.md), [conditions](../concepts/status.md)). This is the only layer that exercises apply, drift ([sync](../concepts/sync.md)) and cleanup ([lifecycle](../concepts/lifecycle.md)).
+
+```bash
+kubectl wait --for=condition=Ready --timeout=120s \
+  templateinstances.templates.v2.stakater.com/my-app -n team-a
+```
+
+Two things to keep in mind when you write the assertions:
+
+- Under the default `sync.mode: off`, the instance freezes after its first clean apply. A test that changes the `Template` or a parameter source afterwards sees no change; use `revert` for such a test.
+- A parameter source that does not exist yet does not fail an instance that sets `defaultValue`. Assert on `status.resolvedParameters[].usedDefault` when the test depends on the real value.
 
 ## See also
 

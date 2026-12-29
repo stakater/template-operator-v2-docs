@@ -1,6 +1,6 @@
 # Helm
 
-`Template.spec.helm` references a Helm chart instead of an inline template. The operator pulls the chart at validation time, renders it with merged values at instance time, and applies the result. Both Helm v3 and v4 SDKs are bundled.
+`Template.spec.helm` references a Helm chart instead of an inline template. The operator pulls the chart, renders it with merged values, and applies the result. Both Helm v3 and v4 SDKs are bundled.
 
 ## When to pick helm over gotemplate
 
@@ -57,6 +57,8 @@ spec:
 
 The output must be a YAML mapping at the top level (a list or scalar is rejected). The operator validates this at `Template` creation time.
 
+Like a gotemplate, a `valuesTemplate` fails the render when it reads a key that does not exist; see [missing keys are an error](./gotemplate.md#missing-keys-are-an-error).
+
 ## Authentication
 
 Private repositories use `spec.helm.chart.repository.auth.secretRef`, which references a `Secret` in the **provider** namespace (the same namespace as the `Template`).
@@ -94,14 +96,22 @@ The operator runs Helm in client-side dry-run mode (equivalent of `helm template
 
 Helm hooks are not run. The operator applies only the release manifest, so resources that a chart defines as hooks (for example a `pre-install` Job) are not created.
 
+No Helm release is stored in the cluster. The operator tracks the rendered resources one by one, like the output of a gotemplate, and `helm list` does not show them.
+
+## Resources a chart marks to keep
+
+Helm keeps a resource annotated `helm.sh/resource-policy: keep` when its release is uninstalled. The operator honours the same annotation: such a resource is released, not deleted, when the `TemplateInstance` is deleted or the chart stops rendering it. The annotation is an alias for the operator's own [`deletion-policy: Orphan`](./lifecycle.md#deletion-policy), which wins when both are present.
+
 ## Validation at template-creation time
 
 When a `Template` with `spec.helm` is created or updated:
 
-1. If `valuesTemplate` is set, it's rendered with dummy parameters. Failure → `Valid=False`.
-1. The chart is pulled. Failure → `SourceAccessible=False, Reason=RepositoryUnreachable`. The reconcile requeues after 60 s so transient registry outages self-heal.
+1. If `valuesTemplate` is set, it's rendered with dummy parameters. Failure → `Valid=False, Reason=ValidationFailed`, and the `Template` is `Invalid`.
+1. The chart is pulled. Failure → `SourceAccessible=False, Reason=RepositoryUnreachable`.
 1. The chart is rendered with the dummy values. Failure → `DryRunRendered=False, Reason=RenderFailed`.
 1. The rendered manifest YAML is validated. Failure → `Valid=False, Reason=ValidationFailed`.
+
+A failure in step 2, 3, or 4 puts the `Template` in phase `Error`, and the reconcile requeues after 60 s so transient registry outages self-heal.
 
 ## See also
 

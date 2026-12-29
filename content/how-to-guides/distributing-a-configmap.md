@@ -21,19 +21,18 @@ spec:
     - name: caBundle
       required: true
     - name: namespaces
+      type: array
       required: true
   gotemplate: |
-    {{- range $ns := .parameters.namespaces }}
-    {{- if and (hasKey (default dict (index $ns.metadata "labels")) "team") (not (hasKey $ns.metadata "deletionTimestamp")) }}
+    {{- range $name := .parameters.namespaces }}
     ---
     apiVersion: v1
     kind: ConfigMap
     metadata:
       name: trusted-ca
-      namespace: {{ $ns.metadata.name }}
+      namespace: {{ $name }}
     data:
       ca.crt: {{ $.parameters.caBundle | quote }}
-    {{- end }}
     {{- end }}
   sync:
     mode: revert     # a hand-edit of a copy converges back to the source
@@ -63,12 +62,20 @@ spec:
         objectFieldRef:
           apiVersion: v1
           kind: Namespace
-          jsonPath: .items
+          labelSelector:             # no name -> LIST mode, filtered by label
+            matchExpressions:
+              - key: team
+                operator: Exists
+          jsonPath: .items[*].metadata.name
 ```
 
-Inside `range`, `.` is the current namespace, so the template reads the bundle through `$.parameters`. The `deletionTimestamp` check skips a namespace that is being deleted, so that namespace can finish its deletion.
+Inside `range`, `.` is the current item, so the template reads the bundle through `$.parameters`. A namespace that is being deleted is left out of the LIST, so its copy is removed and the namespace can finish its deletion.
 
-Update `ca-bundle` and every `trusted-ca` copy is re-rendered on the next reconcile.
+Update `ca-bundle` and every `trusted-ca` copy is re-rendered on the next reconcile. A copy that someone deletes by hand is created again, because the `Template` uses `sync.mode: revert`.
+
+## Reading the source with less privilege
+
+Both reads in this example use the operator's own service account, so the operator needs `get`, `list`, and `watch` on `configmaps` in `provider` and on `namespaces`. To limit what a `TemplateInstance` can read, give it a `ServiceAccount` of its own; see [Reading parameters as a tenant ServiceAccount](./reading-parameters-as-a-serviceaccount.md).
 
 !!! warning "Don't copy Secret material into ConfigMaps"
     This copies a public CA bundle. Never read a `Secret` and render its contents into a `ConfigMap` (or into `status` — see [outputs](../concepts/outputs.md)); that exposes it. For private key material, deliver it where it is needed with a dedicated mechanism rather than fanning it out. A `Secret` is also refused as an output source.

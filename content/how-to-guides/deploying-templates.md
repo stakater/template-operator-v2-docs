@@ -108,15 +108,17 @@ kubectl apply -f templateinstance.yaml
 Confirm the instance is `Ready`:
 
 ```bash
-kubectl -n team-a get templateinstance my-app
+kubectl -n team-a get templateinstance my-app -o jsonpath='{.status.phase}'
 ```
 
 Expected output:
 
 ```console
-NAME     PHASE
-my-app   Ready
+Ready
 ```
+
+!!! note
+    On OpenShift, the short name `templateinstance` also belongs to an OpenShift kind. Use the full resource name there: `templateinstances.templates.v2.stakater.com`.
 
 The rendered `Pod` is now in `team-a`:
 
@@ -149,11 +151,17 @@ status:
       kind: Pod
       name: my-custom-pod
       namespace: team-a
+  trackedResources:
+    - apiVersion: v1
+      kind: Pod
+      namespace: team-a
   conditions:
     - type: Ready
       status: "True"
       reason: Reconciled
 ```
+
+The rendered `Pod` carries the operator's ownership labels and the `templates.v2.stakater.com/instance-ref` annotation. See [Status](../concepts/status.md) for every field.
 
 ## 4. Updating
 
@@ -167,6 +175,6 @@ This `Template` uses the default `sync.mode: off`, so after the first clean appl
 kubectl -n team-a delete templateinstance my-app
 ```
 
-Every resource in `status.renderedResources` is deleted, the operator's finalizer is stripped, then the `TemplateInstance`'s own finalizer is removed.
+Every resource the instance owns is deleted, then the `TemplateInstance`'s own finalizer is removed. To keep a rendered resource instead, give it the deletion policy `Orphan`; see [Keeping resources when a TemplateInstance is deleted](./keeping-resources-on-delete.md).
 
 To delete the `Template`, first delete every `TemplateInstance` that references it. Otherwise the deletion is held with `Deleting=False, Reason=DeletionBlocked`.

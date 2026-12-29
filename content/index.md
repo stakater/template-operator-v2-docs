@@ -25,5 +25,6 @@ See the [installation guide](./installation/overview.md) to deploy Template Oper
 ## Where to start
 
 - New to the operator? Read [Concepts](./concepts/overview.md), then walk through [Deploying a template](./how-to-guides/deploying-templates.md).
+- Something is not working? Go to [Troubleshooting](./troubleshooting.md).
 - Looking for the `Template` field reference? See [Template](./reference/api.md#template).
 - Looking for the `TemplateInstance` field reference? See [TemplateInstance](./reference/api.md#templateinstance).

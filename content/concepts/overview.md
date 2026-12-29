@@ -14,14 +14,18 @@ A `TemplateInstance` is the **consumer's** artifact. It lives in a consumer name
        │ Template "foo-template"       │◄───│ TemplateInstance "my-app"     │
        │   spec.gotemplate / spec.helm │    │   spec.templateRef            │
        │   spec.parameters             │    │   spec.parameters (overrides) │
-       │   spec.targetNamespaces       │    │                               │
-       │   spec.sync                   │    │ status.renderedResources      │
+       │   spec.targetNamespaces       │    │   spec.serviceAccountRef      │
+       │   spec.sync                   │    │                               │
+       │   spec.outputs                │    │ status.renderedResources      │
+       │                               │    │ status.outputs                │
        └───────────────────────────────┘    └───────────────────────────────┘
                                                           │
                                                           ▼
                                                 rendered Kubernetes resources
                                                 in the consumer namespace
 ```
+
+A rendered manifest that names another namespace is applied there instead; see [where rendered resources land](./security.md#where-rendered-resources-land).
 
 ## Why two resources
 
@@ -53,9 +57,12 @@ The remaining concept pages cover one top-level field each.
 | `Template.spec.parameters` | [Parameters](./parameters.md) | Inputs the template accepts, with optional typing and override rules. |
 | `Template.spec.targetNamespaces` | [Target namespaces](./target-namespaces.md) | Which consumer namespaces are permitted to instantiate. |
 | `Template.spec.sync` | [Sync](./sync.md) | Drift protection: `off`, `revert`, or `strict`. |
+| `Template.spec.outputs` | [Outputs](./outputs.md) | Values read back from the rendered resources into `status.outputs`. |
 | `TemplateInstance.spec.parameters` | [Parameters](./parameters.md#instance-side-overrides) | Consumer-side overrides, including dynamic `valueFrom` resolution. |
-| `status.*` | [Status](./status.md) | Phase, conditions, resolved parameters, rendered-resource list, tracked GVKs. |
-| Finalizers and cleanup | [Lifecycle](./lifecycle.md) | Dry-run gate, orphan cleanup, deletion semantics. |
+| `TemplateInstance.spec.serviceAccountRef` | [Parameters](./parameters.md#resolution-identity) | The identity that reads `valueFrom` sources. |
+| `status.*` | [Status](./status.md) | Phase, conditions, resolved parameters, rendered-resource list, tracked resources, outputs. |
+| Finalizers and cleanup | [Lifecycle](./lifecycle.md) | Dry-run gate, orphan cleanup, deletion policy, deletion semantics. |
+| Trust boundaries | [Security model](./security.md) | Who can make the operator read and write what. |
 
 ## API surface
 
