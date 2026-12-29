@@ -111,6 +111,6 @@ topk(10, rate(template_operator_instance_reconciles_total[5m]))
 
 Under `sync.mode: revert` and `strict`, every instance is reconciled about every 30 seconds by design, so read this rate against that baseline.
 
-Frozen instances are not monitored for drift. A frozen instance never re-applies or checks its resources, so a rendered `Secret` that is deleted by hand keeps `ready` at 1. Its `synced{reason="Frozen"}` series marks it.
+A frozen instance keeps the values of its last apply. The operator does not check its resources again, so `ready` stays at 1 when a rendered `Secret` is deleted by hand. The `synced{reason="Frozen"}` series identifies a frozen instance.
 
 Pair these rules with an `absent()` watchdog on the scrape itself.

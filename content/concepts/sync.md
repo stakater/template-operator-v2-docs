@@ -51,7 +51,7 @@ A pass is clean when every rendered resource applied and no leftover resource is
 
 Annotating or editing a frozen instance does not re-render it. An instance that is not `Ready` is not frozen: if its `Template` disappears, for example, the instance reports `TemplateNotFound`, and when the `Template` returns the instance is applied in full once more before it freezes again.
 
-### Limitation: templated output sources need `exposeInStatus`
+### Templated output sources need `exposeInStatus`
 
 A frozen instance resolves templated output source names (`outputs[].from.name`, `from.namespace`, `fromAll.namespace`) from `status.resolvedParameters` — the parameter values recorded at apply time — never from live values. A parameter referenced in such a template must set `exposeInStatus: true`. Without it, the value is not recorded, the source name cannot be resolved once the instance freezes, and that output fails with a condition message naming the parameter. Outputs with literal source names are unaffected.
 

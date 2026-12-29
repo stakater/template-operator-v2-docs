@@ -129,7 +129,7 @@ A field fails in one of two ways:
 | The value may still appear | The JSONPath for one value matches nothing yet; the source is briefly not found. | Keeps the previous value of the field, and checks again every 30 seconds. |
 | The `Template` or the install must change | A malformed JSONPath; a source that is not in `status.renderedResources`; two sources that produce the same key; the operator lacks RBAC to read the kind; the kind is not installed. | Does not keep earlier values for the field, and waits for a change. |
 
-A frozen `sync.mode: off` instance has one more requirement for templated source names; see [Sync](./sync.md#limitation-templated-output-sources-need-exposeinstatus).
+A frozen `sync.mode: off` instance has one more requirement for templated source names; see [Sync](./sync.md#templated-output-sources-need-exposeinstatus).
 
 ## Limits
 

@@ -89,7 +89,7 @@ The type of `.parameters.<name>` depends on where the value came from:
 | `defaultValue` fallback | string |
 | No default and no override | `""`, or `[]` / `{}` for an `array` / `object` type |
 
-!!! warning "A bool override arrives as a string"
+!!! warning "Compare a `bool` parameter as text"
     An instance `value` is always a string, and Go templates treat every non-empty string as true. With `value: "false"` from an instance, `{{ if .parameters.tlsEnabled }}` is **true**. Compare the text instead: `{{ if eq (toString .parameters.tlsEnabled) "true" }}`.
 
 ### `type` and what it validates
@@ -122,7 +122,7 @@ By default `status.resolvedParameters[]` only records the *source* of each param
 
 `exposeInStatus: true` opts a specific parameter into having its resolved value written to `status.resolvedParameters[].value`. A list or an object is recorded as JSON text.
 
-A parameter that an [output](./outputs.md) source name refers to needs `exposeInStatus: true` under `sync.mode: off`; see [Sync](./sync.md#limitation-templated-output-sources-need-exposeinstatus).
+A parameter that an [output](./outputs.md) source name refers to needs `exposeInStatus: true` under `sync.mode: off`; see [Sync](./sync.md#templated-output-sources-need-exposeinstatus).
 
 !!! warning
     `exposeInStatus: true` should be treated as a declaration that the parameter's value is public information. Never set it on parameters resolved from a `Secret`.
