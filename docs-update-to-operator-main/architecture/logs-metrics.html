@@ -3769,7 +3769,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <div class="highlight"><pre><span></span><code><span class="k">topk</span><span class="o">(</span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="kr">rate</span><span class="o">(</span><span class="nv">template_operator_instance_reconciles_total</span><span class="p">[</span><span class="s">5m</span><span class="p">]</span><span class="o">))</span>
 </code></pre></div>
 <p>Under <code>sync.mode: revert</code> and <code>strict</code>, every instance is reconciled about every 30 seconds by design, so read this rate against that baseline.</p>
-<p>Frozen instances are not monitored for drift. A frozen instance never re-applies or checks its resources, so a rendered <code>Secret</code> that is deleted by hand keeps <code>ready</code> at 1. Its <code>synced{reason="Frozen"}</code> series marks it.</p>
+<p>A frozen instance keeps the values of its last apply. The operator does not check its resources again, so <code>ready</code> stays at 1 when a rendered <code>Secret</code> is deleted by hand. The <code>synced{reason="Frozen"}</code> series identifies a frozen instance.</p>
 <p>Pair these rules with an <code>absent()</code> watchdog on the scrape itself.</p>
 
 

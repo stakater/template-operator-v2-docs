@@ -4105,7 +4105,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 </tbody>
 </table>
 <div class="admonition warning">
-<p class="admonition-title">A bool override arrives as a string</p>
+<p class="admonition-title">Compare a <code>bool</code> parameter as text</p>
 <p>An instance <code>value</code> is always a string, and Go templates treat every non-empty string as true. With <code>value: "false"</code> from an instance, <code>{{ if .parameters.tlsEnabled }}</code> is <strong>true</strong>. Compare the text instead: <code>{{ if eq (toString .parameters.tlsEnabled) "true" }}</code>.</p>
 </div>
 <h3 id="type-and-what-it-validates"><code>type</code> and what it validates<a class="headerlink" href="#type-and-what-it-validates" title="Permanent link">#</a></h3>
@@ -4129,7 +4129,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <h3 id="exposeinstatus-semantics"><code>exposeInStatus</code> semantics<a class="headerlink" href="#exposeinstatus-semantics" title="Permanent link">#</a></h3>
 <p>By default <code>status.resolvedParameters[]</code> only records the <em>source</em> of each parameter (which literal, or which <code>valueFrom</code>). The resolved value itself is <strong>not</strong> written to status; useful when values may be secrets.</p>
 <p><code>exposeInStatus: true</code> opts a specific parameter into having its resolved value written to <code>status.resolvedParameters[].value</code>. A list or an object is recorded as JSON text.</p>
-<p>A parameter that an <a href="outputs.html">output</a> source name refers to needs <code>exposeInStatus: true</code> under <code>sync.mode: off</code>; see <a href="sync.html#limitation-templated-output-sources-need-exposeinstatus">Sync</a>.</p>
+<p>A parameter that an <a href="outputs.html">output</a> source name refers to needs <code>exposeInStatus: true</code> under <code>sync.mode: off</code>; see <a href="sync.html#templated-output-sources-need-exposeinstatus">Sync</a>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p><code>exposeInStatus: true</code> should be treated as a declaration that the parameter's value is public information. Never set it on parameters resolved from a <code>Secret</code>.</p>

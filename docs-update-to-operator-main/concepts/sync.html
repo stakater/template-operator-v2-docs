@@ -2479,10 +2479,10 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 </li>
         
           <li class="md-nav__item">
-  <a href="#limitation-templated-output-sources-need-exposeinstatus" class="md-nav__link">
+  <a href="#templated-output-sources-need-exposeinstatus" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Limitation: templated output sources need exposeInStatus
+        Templated output sources need exposeInStatus
       
     </span>
   </a>
@@ -3754,10 +3754,10 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 </li>
         
           <li class="md-nav__item">
-  <a href="#limitation-templated-output-sources-need-exposeinstatus" class="md-nav__link">
+  <a href="#templated-output-sources-need-exposeinstatus" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Limitation: templated output sources need exposeInStatus
+        Templated output sources need exposeInStatus
       
     </span>
   </a>
@@ -3999,7 +3999,7 @@ This documentation is for a pull request deployment and is unreleased, it is onl
 <li>It releases its parameter watches, so a <code>Secret</code>, <code>ConfigMap</code>, or object that changes afterwards is not observed at all.</li>
 </ul>
 <p>Annotating or editing a frozen instance does not re-render it. An instance that is not <code>Ready</code> is not frozen: if its <code>Template</code> disappears, for example, the instance reports <code>TemplateNotFound</code>, and when the <code>Template</code> returns the instance is applied in full once more before it freezes again.</p>
-<h3 id="limitation-templated-output-sources-need-exposeinstatus">Limitation: templated output sources need <code>exposeInStatus</code><a class="headerlink" href="#limitation-templated-output-sources-need-exposeinstatus" title="Permanent link">#</a></h3>
+<h3 id="templated-output-sources-need-exposeinstatus">Templated output sources need <code>exposeInStatus</code><a class="headerlink" href="#templated-output-sources-need-exposeinstatus" title="Permanent link">#</a></h3>
 <p>A frozen instance resolves templated output source names (<code>outputs[].from.name</code>, <code>from.namespace</code>, <code>fromAll.namespace</code>) from <code>status.resolvedParameters</code> — the parameter values recorded at apply time — never from live values. A parameter referenced in such a template must set <code>exposeInStatus: true</code>. Without it, the value is not recorded, the source name cannot be resolved once the instance freezes, and that output fails with a condition message naming the parameter. Outputs with literal source names are unaffected.</p>
 <p>Plan for two consequences:</p>
 <ul>
